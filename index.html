@@ -1,0 +1,3474 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Rock Golem Run</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #1a0b2e;
+    font-family: 'Trebuchet MS', sans-serif;
+    touch-action: none;
+  }
+  #gameWrap {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, #2a1b4e 0%, #0a0420 100%);
+  }
+  #gameCanvas {
+    display: block;
+    max-width: 100%; max-height: 100%;
+    cursor: pointer;
+    image-rendering: -webkit-optimize-contrast;
+  }
+  #loading {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: #0a0420; color: #fff; font-size: 24px; z-index: 10;
+    letter-spacing: 2px;
+  }
+  #loading.hidden { display: none; }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 4px solid #4a2c7a;
+    border-top-color: #ff6b35;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-right: 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ============== UI ولت و Seismic ============== */
+  #walletBar {
+    position: fixed; top: 16px; right: 16px; z-index: 20;
+    display: flex; gap: 10px; align-items: center;
+    font-family: 'Trebuchet MS', sans-serif;
+  }
+  .seismic-btn {
+    background: linear-gradient(135deg, #ff6b35 0%, #c41020 100%);
+    color: #fff; border: 2px solid rgba(255,255,255,0.4);
+    padding: 10px 18px; border-radius: 30px;
+    font-size: 14px; font-weight: bold; cursor: pointer;
+    letter-spacing: 1px;
+    box-shadow: 0 4px 16px rgba(255,107,53,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .seismic-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgba(255,107,53,0.6); }
+  .seismic-btn:active { transform: translateY(0); }
+  .seismic-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+  .seismic-btn.connected {
+    background: linear-gradient(135deg, #2dd4bf 0%, #0891b2 100%);
+    box-shadow: 0 4px 16px rgba(45,212,191,0.4);
+  }
+  .seismic-btn.ghost {
+    background: rgba(20,10,40,0.7);
+    border: 2px solid rgba(255,255,255,0.25);
+    box-shadow: none;
+  }
+
+  /* مودال game over روی canvas */
+  #seismicModal {
+    position: fixed; inset: 0; z-index: 30;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(8,4,20,0.78); backdrop-filter: blur(6px);
+    font-family: 'Trebuchet MS', sans-serif;
+  }
+  #seismicModal.open { display: flex; }
+  .modal-card {
+    background: linear-gradient(160deg, #2a1b4e 0%, #150a30 100%);
+    border: 1px solid rgba(255,107,53,0.4);
+    border-radius: 18px;
+    padding: 28px 32px;
+    max-width: 480px; width: 90%;
+    color: #fff;
+    box-shadow: 0 20px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05) inset;
+  }
+  .modal-card h2 {
+    margin: 0 0 6px; font-size: 22px; letter-spacing: 1px;
+    background: linear-gradient(90deg, #ff6b35, #2dd4bf);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .modal-card .sub { color: #b9a8d8; font-size: 13px; margin-bottom: 18px; }
+  .stat-row {
+    display: flex; justify-content: space-between;
+    padding: 10px 14px; margin: 6px 0;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; font-size: 14px;
+  }
+  .stat-row b { color: #ffcc44; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .modal-actions button { flex: 1; padding: 12px; font-size: 14px; min-width: 100px; }
+  .seismic-btn.share {
+    background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
+    border-color: rgba(255,255,255,0.3);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .seismic-btn.share:hover {
+    box-shadow: 0 6px 22px rgba(0,0,0,0.7);
+  }
+  #sdkBadge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    background: rgba(255,204,68,0.15);
+    color: #ffcc44;
+    border: 1px solid rgba(255,204,68,0.3);
+  }
+  #sdkBadge.shielded {
+    background: rgba(45,212,191,0.15);
+    color: #2dd4bf;
+    border-color: rgba(45,212,191,0.4);
+  }
+  #sdkBadge.fallback {
+    background: rgba(255,107,53,0.15);
+    color: #ff6b35;
+    border-color: rgba(255,107,53,0.4);
+  }
+  #txStatus {
+    margin-top: 14px; font-size: 12px; color: #b9a8d8;
+    min-height: 18px; word-break: break-all;
+  }
+  #txStatus a { color: #2dd4bf; text-decoration: none; border-bottom: 1px dashed; }
+
+  /* لیدربورد */
+  #leaderboardBtn {
+    position: fixed; top: 16px; left: 16px; z-index: 20;
+  }
+  #leaderboardPanel {
+    position: fixed; top: 70px; left: 16px; z-index: 25;
+    width: 320px; max-height: 70vh; overflow-y: auto;
+    background: linear-gradient(160deg, #2a1b4e 0%, #150a30 100%);
+    border: 1px solid rgba(45,212,191,0.4);
+    border-radius: 14px;
+    padding: 16px;
+    color: #fff; font-family: 'Trebuchet MS', sans-serif;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    display: none;
+  }
+  #leaderboardPanel.open { display: block; }
+  #leaderboardPanel h3 {
+    margin: 0 0 12px; font-size: 16px; letter-spacing: 2px;
+    color: #2dd4bf;
+  }
+  .lb-row {
+    display: grid; grid-template-columns: 28px 1fr auto;
+    gap: 10px; align-items: center;
+    padding: 8px 10px; margin: 4px 0;
+    background: rgba(255,255,255,0.04);
+    border-radius: 8px; font-size: 13px;
+  }
+  .lb-row .rank { color: #ffcc44; font-weight: bold; }
+  .lb-row .addr { color: #b9a8d8; font-family: monospace; font-size: 11px; }
+  .lb-row .score { color: #fff; font-weight: bold; }
+  .lb-row.mine { background: rgba(255,107,53,0.15); border: 1px solid rgba(255,107,53,0.4); }
+  .lb-empty { color: #8c7ab0; font-size: 12px; text-align: center; padding: 16px; }
+
+  /* ============== Welcome Modal ============== */
+  #welcomeModal {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(20,10,46,0.95) 0%, rgba(8,4,20,0.98) 100%);
+    font-family: 'Trebuchet MS', sans-serif;
+    animation: welcomeFadeIn 0.4s ease-out;
+  }
+  #welcomeModal.closing { animation: welcomeFadeOut 0.3s ease-in forwards; }
+  @keyframes welcomeFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes welcomeFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  .welcome-card {
+    background: linear-gradient(160deg, #2a1b4e 0%, #150a30 100%);
+    border: 1px solid rgba(255,107,53,0.5);
+    border-radius: 22px;
+    padding: 36px 40px;
+    max-width: 540px; width: 92%;
+    color: #fff;
+    box-shadow:
+      0 30px 100px rgba(0,0,0,0.7),
+      0 0 0 1px rgba(255,255,255,0.06) inset,
+      0 0 80px rgba(255,107,53,0.15);
+    position: relative;
+    overflow: hidden;
+    animation: welcomeSlideIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes welcomeSlideIn {
+    from { transform: translateY(40px) scale(0.95); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  /* glow پس‌زمینه (استاتیک — بدون انیمیشن چرخان برای کارایی) */
+  .welcome-card::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(circle, rgba(45,212,191,0.08) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  @keyframes welcomeRotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .welcome-card > * { position: relative; z-index: 1; }
+
+  .welcome-logo {
+    font-size: 48px;
+    text-align: center;
+    margin-bottom: 8px;
+    filter: drop-shadow(0 4px 12px rgba(255,107,53,0.4));
+  }
+  .welcome-title {
+    font-size: 28px;
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 4px;
+    background: linear-gradient(90deg, #ff6b35, #2dd4bf, #ff6b35);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: welcomeShimmer 4s linear infinite;
+    letter-spacing: 2px;
+  }
+  @keyframes welcomeShimmer {
+    from { background-position: 0% 0%; }
+    to { background-position: 200% 0%; }
+  }
+  .welcome-subtitle {
+    color: #b9a8d8;
+    text-align: center;
+    font-size: 14px;
+    margin-bottom: 24px;
+    letter-spacing: 0.5px;
+  }
+  .welcome-section {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin: 10px 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .welcome-icon {
+    font-size: 22px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .welcome-text {
+    flex: 1;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #d8c9f0;
+  }
+  .welcome-text b { color: #fff; }
+  .welcome-text .accent { color: #2dd4bf; font-weight: bold; }
+  .welcome-text .warn { color: #ffcc44; font-weight: bold; }
+
+  .welcome-flow {
+    background: linear-gradient(135deg, rgba(45,212,191,0.08), rgba(255,107,53,0.08));
+    border: 1px solid rgba(45,212,191,0.25);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin: 14px 0;
+  }
+  .welcome-flow-title {
+    font-size: 12px;
+    color: #2dd4bf;
+    letter-spacing: 1.5px;
+    margin-bottom: 10px;
+    font-weight: bold;
+  }
+  .welcome-flow-step {
+    font-size: 12px;
+    color: #d8c9f0;
+    margin: 6px 0;
+    padding-left: 24px;
+    position: relative;
+    line-height: 1.5;
+  }
+  .welcome-flow-step::before {
+    content: counter(welcome-counter);
+    counter-increment: welcome-counter;
+    position: absolute;
+    left: 0; top: -1px;
+    width: 18px; height: 18px;
+    background: rgba(45,212,191,0.2);
+    border: 1px solid rgba(45,212,191,0.5);
+    border-radius: 50%;
+    color: #2dd4bf;
+    font-size: 10px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 16px;
+  }
+  .welcome-flow-list {
+    counter-reset: welcome-counter;
+  }
+
+  .welcome-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+  }
+  .welcome-btn-primary {
+    flex: 2;
+    background: linear-gradient(135deg, #ff6b35 0%, #c41020 100%);
+    color: #fff;
+    border: 2px solid rgba(255,255,255,0.3);
+    padding: 14px 24px;
+    border-radius: 30px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    letter-spacing: 1px;
+    box-shadow: 0 6px 20px rgba(255,107,53,0.4);
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .welcome-btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px rgba(255,107,53,0.6);
+  }
+  .welcome-btn-secondary {
+    flex: 1;
+    background: rgba(255,255,255,0.06);
+    color: #d8c9f0;
+    border: 2px solid rgba(255,255,255,0.15);
+    padding: 14px 16px;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .welcome-btn-secondary:hover {
+    background: rgba(255,255,255,0.1);
+    border-color: rgba(255,255,255,0.3);
+  }
+
+  .welcome-footer {
+    margin-top: 16px;
+    text-align: center;
+    font-size: 11px;
+    color: #8c7ab0;
+    letter-spacing: 0.5px;
+  }
+  .welcome-footer a {
+    color: #2dd4bf;
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(45,212,191,0.4);
+  }
+
+  @media (max-width: 600px) {
+    .welcome-card { padding: 24px 20px; }
+    .welcome-title { font-size: 22px; }
+    .welcome-logo { font-size: 40px; }
+    .welcome-text { font-size: 12px; }
+    .welcome-actions { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <canvas id="gameCanvas" width="1920" height="1080"></canvas>
+  <div id="loading"><div class="spinner"></div>LOADING...</div>
+</div>
+
+<!-- Welcome Modal -->
+<div id="welcomeModal">
+  <div class="welcome-card">
+    <div class="welcome-logo">🪨💨</div>
+    <div class="welcome-title">ROCK GOLEM RUN</div>
+    <div class="welcome-subtitle">Endless runner on Seismic Testnet</div>
+
+    <div class="welcome-section">
+      <div class="welcome-icon">🧪</div>
+      <div class="welcome-text">
+        This is a <span class="warn">TEST</span> environment running on
+        <span class="accent">Seismic Testnet</span> (chain 5124).
+        <b>No real money is involved.</b> Test ETH has no value.
+      </div>
+    </div>
+
+    <div class="welcome-section">
+      <div class="welcome-icon">👛</div>
+      <div class="welcome-text">
+        Please use a <span class="warn">test wallet only</span> — never connect a wallet
+        that holds real funds. Create a fresh MetaMask account just for testing.
+      </div>
+    </div>
+
+    <div class="welcome-section">
+      <div class="welcome-icon">🔐</div>
+      <div class="welcome-text">
+        Your score is stored as a <span class="accent">shielded suint256</span>
+        on-chain, encrypted inside Seismic's TEE. Final rankings are revealed publicly
+        via <code>getTopScores()</code>.
+      </div>
+    </div>
+
+    <div class="welcome-flow">
+      <div class="welcome-flow-title">⚡ WHEN YOU CONNECT, EXPECT:</div>
+      <div class="welcome-flow-list">
+        <div class="welcome-flow-step">MetaMask will ask permission to connect — this is normal.</div>
+        <div class="welcome-flow-step">If you haven't added Seismic Testnet, MetaMask will prompt to add it. <b>Click Approve.</b></div>
+        <div class="welcome-flow-step">When submitting a score, you'll sign a tiny transaction (gas costs &lt; 0.00001 test ETH).</div>
+        <div class="welcome-flow-step">You may see <i>"This network is not verified"</i> — that's standard for any custom network, not a red flag.</div>
+      </div>
+    </div>
+
+    <div class="welcome-actions">
+      <button class="welcome-btn-secondary" id="welcomePlayOnly">PLAY WITHOUT WALLET</button>
+      <button class="welcome-btn-primary" id="welcomeContinue">I UNDERSTAND, LET'S GO</button>
+    </div>
+
+    <div class="welcome-footer">
+      Need test ETH? Get some at
+      <a href="https://faucet.seismictest.net/" target="_blank" rel="noopener">faucet.seismictest.net</a>
+    </div>
+  </div>
+</div>
+
+<!-- نوار بالای صفحه: ولت -->
+<div id="walletBar">
+  <button id="connectBtn" class="seismic-btn">CONNECT WALLET</button>
+</div>
+
+<!-- دکمه‌ی لیدربورد -->
+<button id="leaderboardBtn" class="seismic-btn ghost">🏆 LEADERBOARD</button>
+<div id="leaderboardPanel">
+  <h3>SEISMIC LEADERBOARD</h3>
+  <div id="lbList"><div class="lb-empty">Loading...</div></div>
+</div>
+
+<!-- مودال submit score بعد از game over -->
+<div id="seismicModal">
+  <div class="modal-card">
+    <h2>SUBMIT SCORE ON-CHAIN</h2>
+    <div class="sub">Submit your score on Seismic testnet. The score is shielded as <code>suint256</code>.</div>
+    <div class="stat-row"><span>Score</span><b id="modalScore">0</b></div>
+    <div class="stat-row"><span>Best</span><b id="modalBest">0</b></div>
+    <div class="stat-row"><span>Coins</span><b id="modalCoins">0</b></div>
+    <div class="stat-row"><span>Network</span><b>Seismic Testnet · 5124</b></div>
+    <div class="stat-row"><span>Transaction</span><b id="sdkBadge">Loading SDK...</b></div>
+    <div class="modal-actions">
+      <button id="modalCancel" class="seismic-btn ghost">CLOSE</button>
+      <button id="modalShare" class="seismic-btn share" style="display:none;">𝕏 SHARE</button>
+      <button id="modalSubmit" class="seismic-btn">SUBMIT</button>
+    </div>
+    <div id="txStatus"></div>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   ROCK GOLEM RUN — Endless Runner
+   =====================================================
+   عکس پس‌زمینه رو از اینجا تغییر بده:
+   آدرس می‌تونه URL، data:image، یا فایل محلی باشه.
+   اگه خالی بذاری، پس‌زمینه‌ی پیش‌فرض رسم میشه.
+===================================================== */
+const BACKGROUND_IMAGE_URL = ""; // <-- اینجا آدرس عکس پس‌زمینه‌ی خودتو بذار
+
+// ============== کانفیگ بازی ==============
+const CONFIG = {
+  width: 1920,
+  height: 1080,
+  gravity: 0.85,
+  jumpPower: -24,              // پرش قوی‌تر
+  doubleJumpPower: -20,        // پرش دوم بهتر
+  baseSpeed: 8,                // یکم آروم‌تر برای شروع
+  speedIncrease: 0.0012,       // افزایش سرعت ملایم‌تر
+  groundY: 880,
+  spawnDistanceMin: 520,       // فاصله موانع بیشتر
+  spawnDistanceMax: 900,
+  lives: 3,
+  firstGemTime: 10000,         // ۱۰ ثانیه‌ی اول
+  gemInterval: 40000,          // هر ۴۰ ثانیه
+  shieldDuration: 5000,        // ۵ ثانیه سپر
+  firstPlaneTime: 30000,       // اولین هواپیما بعد از ۳۰ ثانیه
+  planeInterval: 30000,        // هر ۳۰ ثانیه
+};
+
+// ============== کنواس ==============
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const loading = document.getElementById('loading');
+
+// رزولوشن رندر واقعی (backbuffer). کمتر از رزولوشن منطقی بازی = سریع‌تر.
+// 0.75 یعنی backbuffer 1440x810 به‌جای 1920x1080 → ~44% پیکسل کمتر.
+// روی موبایل خودکار بازهم کمتر می‌شه.
+const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+const RENDER_SCALE = isMobile ? 0.5 : 0.75;
+
+function setupCanvasResolution() {
+  canvas.width = Math.round(CONFIG.width * RENDER_SCALE);
+  canvas.height = Math.round(CONFIG.height * RENDER_SCALE);
+}
+setupCanvasResolution();
+
+function resizeCanvas() {
+  const wrap = document.getElementById('gameWrap');
+  const wRatio = wrap.clientWidth / CONFIG.width;
+  const hRatio = wrap.clientHeight / CONFIG.height;
+  const scale = Math.min(wRatio, hRatio);
+  canvas.style.width = (CONFIG.width * scale) + 'px';
+  canvas.style.height = (CONFIG.height * scale) + 'px';
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ============== وضعیت بازی ==============
+const state = {
+  scene: 'menu',
+  score: 0,
+  best: parseInt(localStorage.getItem('golemRunBest') || '0'),
+  lives: CONFIG.lives,
+  coins: 0,
+  speed: CONFIG.baseSpeed,
+  distance: 0,
+  nextSpawn: 600,
+  shake: 0,
+  flash: 0,
+  muted: false,
+  startTime: 0,
+  nextGemTime: CONFIG.firstGemTime,
+  shieldUntil: 0,
+  nextPlaneTime: CONFIG.firstPlaneTime,
+};
+
+// ============== غول سنگی ==============
+const golem = {
+  x: 320,
+  y: CONFIG.groundY,
+  vy: 0,
+  width: 180,
+  height: 220,
+  onGround: true,
+  jumps: 0,
+  maxJumps: 2,
+  walkFrame: 0,
+  invuln: 0,
+  trail: [],
+};
+
+// ============== لیست آبجکت‌ها ==============
+const obstacles = [];
+const coins = [];
+const gems = [];           // الماس‌های سپر
+const planes = [];         // هواپیماهای ملخی
+const particles = [];
+const stars = [];
+const clouds = [];
+const trees = [];
+const groundParticles = [];
+const dustClouds = [];
+
+// ستاره‌های ثابت پس‌زمینه
+for (let i = 0; i < 80; i++) {
+  stars.push({
+    x: Math.random() * CONFIG.width,
+    y: Math.random() * 600,
+    size: Math.random() * 2.5 + 0.5,
+    twinkle: Math.random() * Math.PI * 2,
+    speed: Math.random() * 0.02 + 0.01,
+  });
+}
+for (let i = 0; i < 4; i++) {
+  clouds.push({
+    x: Math.random() * CONFIG.width,
+    y: 150 + Math.random() * 200,
+    w: 200 + Math.random() * 150,
+    speed: 0.3 + Math.random() * 0.5,
+    opacity: 0.15 + Math.random() * 0.15,
+  });
+}
+// رنگ‌های درختان مطابق عکس (بنفش، صورتی، آبی، ارغوانی)
+const TREE_COLORS = [
+  { main: '#7a3aaa', shadow: '#4a1a7a', highlight: '#a868d8' },  // بنفش پررنگ
+  { main: '#c850b8', shadow: '#8a2870', highlight: '#e878d0' },  // صورتی پررنگ
+  { main: '#4a3a9a', shadow: '#2a1a6a', highlight: '#7050c0' },  // بنفش آبی
+  { main: '#a040a8', shadow: '#601868', highlight: '#c870d0' },  // ارغوانی
+  { main: '#5050c8', shadow: '#2828a0', highlight: '#7878e0' },  // آبی-بنفش
+];
+
+for (let i = 0; i < 9; i++) {
+  const cIdx = i % TREE_COLORS.length;
+  trees.push({
+    x: i * 240 + Math.random() * 60,
+    y: 640 + Math.random() * 40,
+    scale: 0.75 + Math.random() * 0.45,
+    colorIdx: cIdx,
+    // بعضی درختا کوچیک‌تر پشت
+    layer: Math.random() < 0.3 ? 'back' : 'front',
+  });
+}
+
+// ============== بارگذاری پس‌زمینه ==============
+let bgImage = null;
+let bgReady = false;
+
+if (BACKGROUND_IMAGE_URL && BACKGROUND_IMAGE_URL.trim() !== "") {
+  bgImage = new Image();
+  bgImage.crossOrigin = "anonymous";
+  bgImage.onload = () => { bgReady = true; loading.classList.add('hidden'); };
+  bgImage.onerror = () => { bgImage = null; loading.classList.add('hidden'); };
+  bgImage.src = BACKGROUND_IMAGE_URL;
+} else {
+  loading.classList.add('hidden');
+}
+
+// ============== صدا ==============
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return audioCtx;
+}
+function playTone(freq, dur, type='sine', vol=0.15) {
+  if (state.muted) return;
+  const ac = getAudio(); if (!ac) return;
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + dur);
+}
+const sfx = {
+  jump: () => { playTone(180, 0.18, 'square', 0.1); setTimeout(()=>playTone(110, 0.15, 'triangle', 0.08), 50); },
+  doubleJump: () => playTone(220, 0.15, 'square', 0.1),
+  coin: () => { playTone(880, 0.08, 'sine', 0.12); setTimeout(()=>playTone(1320, 0.1, 'sine', 0.1), 60); },
+  gem: () => {
+    [523, 659, 784, 1047].forEach((f,i)=>setTimeout(()=>playTone(f,0.15,'triangle',0.15), i*60));
+  },
+  shieldHit: () => {
+    playTone(800, 0.1, 'sine', 0.15);
+    setTimeout(()=>playTone(600, 0.15, 'sine', 0.12), 70);
+  },
+  hit: () => { playTone(80, 0.4, 'sawtooth', 0.25); setTimeout(()=>playTone(60, 0.3, 'sawtooth', 0.2), 100); },
+  gameOver: () => { [220,165,131,98].forEach((f,i)=>setTimeout(()=>playTone(f,0.25,'triangle',0.18), i*180)); },
+};
+
+// ============== ورودی ==============
+function doJump() {
+  if (state.scene === 'menu') { startGame(); return; }
+  if (state.scene === 'gameover') { resetGame(); return; }
+  if (state.scene !== 'playing') return;
+  if (golem.jumps < golem.maxJumps) {
+    golem.vy = golem.jumps === 0 ? CONFIG.jumpPower : CONFIG.doubleJumpPower;
+    golem.onGround = false;
+    golem.jumps++;
+    if (golem.jumps === 1) sfx.jump(); else sfx.doubleJump();
+    // ابر گرد و خاک
+    for (let i = 0; i < 12; i++) {
+      dustClouds.push({
+        x: golem.x + (Math.random()-0.5)*60,
+        y: golem.y - 5,
+        vx: (Math.random()-0.5)*4,
+        vy: -Math.random()*2,
+        life: 35, size: Math.random()*15+8,
+      });
+    }
+    // ذرات سنگی
+    for (let i = 0; i < 5; i++) {
+      particles.push({
+        x: golem.x, y: golem.y + 10,
+        vx: (Math.random()-0.5)*8, vy: -Math.random()*4 - 1,
+        life: 30, color: '#a06850', size: Math.random()*4+2, type: 'rock',
+      });
+    }
+  }
+}
+
+// تبدیل مختصات pointer به مختصات داخلی canvas
+function pointerToCanvas(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const sx = CONFIG.width / rect.width;
+  const sy = CONFIG.height / rect.height;
+  return { x: (clientX - rect.left) * sx, y: (clientY - rect.top) * sy };
+}
+function hitButton(p, b) {
+  return p.x >= b.x - b.w/2 && p.x <= b.x + b.w/2 &&
+         p.y >= b.y - b.h/2 && p.y <= b.y + b.h/2;
+}
+
+function handleCanvasTap(clientX, clientY) {
+  // در صفحه‌ی game over، بسته به دکمه عمل کن
+  if (state.scene === 'gameover' && window.__gameOverButtons) {
+    const p = pointerToCanvas(clientX, clientY);
+    if (hitButton(p, window.__gameOverButtons.submit)) {
+      openSeismicModal();
+      return;
+    }
+    if (hitButton(p, window.__gameOverButtons.retry)) {
+      resetGame();
+      return;
+    }
+    // اگه بیرون دکمه‌ها بود، هیچ کاری نکن (تا اشتباهی restart نشه)
+    return;
+  }
+  doJump();
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    e.preventDefault(); doJump();
+  }
+  if (e.code === 'KeyM') state.muted = !state.muted;
+});
+canvas.addEventListener('mousedown', e => handleCanvasTap(e.clientX, e.clientY));
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  if (t) handleCanvasTap(t.clientX, t.clientY);
+}, { passive: false });
+
+// ============== منطق بازی ==============
+function spawnObstacle() {
+  const types = ['pumpkin', 'tombstone', 'spike', 'batSwarm'];
+  const type = types[Math.floor(Math.random() * types.length)];
+  let ob = { x: CONFIG.width + 100, type, hit: false };
+  if (type === 'pumpkin') {
+    ob.y = CONFIG.groundY + 20; ob.w = 80; ob.h = 75; ob.angle = 0;
+  } else if (type === 'tombstone') {
+    ob.y = CONFIG.groundY - 30; ob.w = 75; ob.h = 110;
+  } else if (type === 'spike') {
+    ob.y = CONFIG.groundY + 40; ob.w = 70; ob.h = 55;
+  } else if (type === 'batSwarm') {
+    // پایین‌تر و قابل عبور با پرش دوبل
+    ob.y = CONFIG.groundY - 180 - Math.random() * 40;
+    ob.w = 95; ob.h = 60; ob.flap = 0;
+  }
+  obstacles.push(ob);
+}
+
+function spawnCoin(x, y) {
+  coins.push({ x, y, collected: false, spin: 0, bob: Math.random() * Math.PI * 2 });
+}
+
+function spawnGem() {
+  // الماس قدرت‌افزای سپر - تو ارتفاع متوسط
+  gems.push({
+    x: CONFIG.width + 100,
+    y: CONFIG.groundY - 280 - Math.random() * 80,
+    collected: false,
+    spin: 0,
+    bob: 0,
+    pulse: 0,
+  });
+}
+
+function spawnPlane() {
+  // هواپیمای ملخی قدیمی با پرچم SEISMIC
+  planes.push({
+    x: -300,                                  // از سمت چپ میاد
+    y: 140 + Math.random() * 120,             // ارتفاع بالای صفحه
+    speed: 4.5 + Math.random() * 1.5,
+    propeller: 0,                              // چرخش ملخ
+    flagWave: 0,                               // موج پرچم
+    bob: Math.random() * Math.PI * 2,
+  });
+}
+
+function startGame() {
+  state.scene = 'playing';
+  state.score = 0;
+  state.lives = CONFIG.lives;
+  state.coins = 0;
+  state.speed = CONFIG.baseSpeed;
+  state.distance = 0;
+  state.nextSpawn = 600;
+  state.startTime = Date.now();
+  state.nextGemTime = CONFIG.firstGemTime;
+  state.shieldUntil = 0;
+  state.nextPlaneTime = CONFIG.firstPlaneTime;
+  obstacles.length = 0;
+  coins.length = 0;
+  gems.length = 0;
+  planes.length = 0;
+  particles.length = 0;
+  dustClouds.length = 0;
+  golem.y = CONFIG.groundY;
+  golem.vy = 0;
+  golem.onGround = true;
+  golem.jumps = 0;
+  golem.invuln = 0;
+}
+
+function resetGame() {
+  state.scene = 'menu';
+}
+
+function gameOver() {
+  state.scene = 'gameover';
+  state.shake = 30;
+  sfx.gameOver();
+  if (state.score > state.best) {
+    state.best = state.score;
+    localStorage.setItem('golemRunBest', state.best);
+  }
+}
+
+function isShielded() {
+  return Date.now() < state.shieldUntil;
+}
+
+function update() {
+  // پس‌زمینه همیشه به‌روز
+  stars.forEach(s => { s.twinkle += s.speed; });
+  clouds.forEach(c => {
+    c.x -= c.speed * (state.scene === 'playing' ? 1 : 0.3);
+    if (c.x + c.w < 0) { c.x = CONFIG.width; c.y = 150 + Math.random() * 200; }
+  });
+
+  if (state.scene !== 'playing') {
+    golem.walkFrame += 0.04;
+    return;
+  }
+
+  state.speed += CONFIG.speedIncrease;
+  state.distance += state.speed;
+  state.score = Math.floor(state.distance / 10);
+
+  // اسپاون الماس بر اساس زمان
+  const elapsed = Date.now() - state.startTime;
+  if (elapsed >= state.nextGemTime) {
+    spawnGem();
+    if (state.nextGemTime === CONFIG.firstGemTime) {
+      state.nextGemTime = CONFIG.firstGemTime + CONFIG.gemInterval;
+    } else {
+      state.nextGemTime += CONFIG.gemInterval;
+    }
+  }
+
+  // فیزیک غول
+  golem.vy += CONFIG.gravity;
+  golem.y += golem.vy;
+  if (golem.y >= CONFIG.groundY) {
+    if (!golem.onGround) {
+      // فرود — گرد و خاک
+      for (let i = 0; i < 16; i++) {
+        dustClouds.push({
+          x: golem.x + (Math.random()-0.5)*100,
+          y: CONFIG.groundY + 30,
+          vx: (Math.random()-0.5)*6,
+          vy: -Math.random()*3 - 1,
+          life: 40, size: Math.random()*20+10,
+        });
+      }
+      state.shake = Math.max(state.shake, 4);
+    }
+    golem.y = CONFIG.groundY;
+    golem.vy = 0;
+    golem.onGround = true;
+    golem.jumps = 0;
+  }
+  golem.walkFrame += 0.18;
+  if (golem.invuln > 0) golem.invuln--;
+
+  // درختا حرکت
+  trees.forEach(t => {
+    t.x -= state.speed * 0.4;
+    if (t.x < -200) { t.x = CONFIG.width + Math.random()*100; t.y = 600 + Math.random()*80; t.scale = 0.7+Math.random()*0.5; }
+  });
+
+  // ذرات زمین
+  if (Math.random() < 0.4) {
+    groundParticles.push({
+      x: CONFIG.width, y: CONFIG.groundY + 70 + Math.random()*30,
+      vx: -state.speed - Math.random()*3, vy: -Math.random()*2,
+      life: 60, size: Math.random()*3+1,
+    });
+  }
+  groundParticles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.1; p.life--; });
+  for (let i = groundParticles.length-1; i >= 0; i--) if (groundParticles[i].life <= 0) groundParticles.splice(i,1);
+
+  // ابر گرد و خاک
+  dustClouds.forEach(d => { d.x += d.vx; d.y += d.vy; d.vy += 0.05; d.life--; d.size *= 1.02; });
+  for (let i = dustClouds.length-1; i >= 0; i--) if (dustClouds[i].life <= 0) dustClouds.splice(i, 1);
+
+  // اسپاون موانع
+  state.nextSpawn -= state.speed;
+  if (state.nextSpawn <= 0) {
+    spawnObstacle();
+    state.nextSpawn = CONFIG.spawnDistanceMin + Math.random() * (CONFIG.spawnDistanceMax - CONFIG.spawnDistanceMin);
+    if (Math.random() < 0.7) {
+      const cy = CONFIG.groundY - 100 - Math.random()*200;
+      for (let i = 0; i < 3; i++) spawnCoin(CONFIG.width + 200 + i*70, cy);
+    }
+  }
+
+  // حرکت موانع
+  const shielded = isShielded();
+  for (let i = obstacles.length-1; i >= 0; i--) {
+    const o = obstacles[i];
+    o.x -= state.speed;
+    if (o.type === 'pumpkin') o.angle += 0.1;
+    if (o.type === 'batSwarm') o.flap += 0.3;
+    // برخورد
+    if (!o.hit && golem.invuln === 0) {
+      // هیتباکس کوچیک‌تر از خود غول (forgiving) - فقط بدنه‌ی مرکزی
+      const golemBox = { x: golem.x - 38, y: golem.y - 130, w: 76, h: 120 };
+      const obBox = { x: o.x - o.w/2, y: o.y - o.h, w: o.w, h: o.h };
+      if (golemBox.x < obBox.x + obBox.w && golemBox.x + golemBox.w > obBox.x &&
+          golemBox.y < obBox.y + obBox.h && golemBox.y + golemBox.h > obBox.y) {
+        o.hit = true;
+        if (shielded) {
+          // سپر! آسیب نمی‌بینه
+          sfx.shieldHit();
+          // ذرات سپر
+          for (let j = 0; j < 25; j++) {
+            const ang = Math.random() * Math.PI * 2;
+            particles.push({
+              x: golem.x + Math.cos(ang)*90, y: golem.y - 80 + Math.sin(ang)*90,
+              vx: Math.cos(ang)*6, vy: Math.sin(ang)*6 - 2,
+              life: 35, color: '#a070ff', size: Math.random()*4+2, type: 'magic',
+            });
+          }
+        } else {
+          state.lives--;
+          state.shake = 20;
+          state.flash = 15;
+          golem.invuln = 90;
+          sfx.hit();
+          for (let j = 0; j < 20; j++) {
+            particles.push({
+              x: golem.x, y: golem.y - 80,
+              vx: (Math.random()-0.5)*12, vy: (Math.random()-0.5)*12,
+              life: 40, color: '#a06850', size: Math.random()*5+2, type: 'rock',
+            });
+          }
+          if (state.lives <= 0) gameOver();
+        }
+      }
+    }
+    if (o.x < -200) obstacles.splice(i, 1);
+  }
+
+  // حرکت سکه‌ها
+  for (let i = coins.length-1; i >= 0; i--) {
+    const c = coins[i];
+    c.x -= state.speed;
+    c.spin += 0.15;
+    c.bob += 0.1;
+    if (!c.collected) {
+      const dx = c.x - golem.x;
+      const dy = (c.y + Math.sin(c.bob)*5) - (golem.y - 80);
+      if (Math.sqrt(dx*dx + dy*dy) < 90) {
+        c.collected = true;
+        state.coins++;
+        sfx.coin();
+        for (let j = 0; j < 10; j++) {
+          particles.push({
+            x: c.x, y: c.y,
+            vx: (Math.random()-0.5)*8, vy: (Math.random()-0.5)*8 - 2,
+            life: 30, color: '#ffd633', size: Math.random()*4+2, type: 'sparkle',
+          });
+        }
+      }
+    }
+    if (c.x < -100) coins.splice(i, 1);
+  }
+
+  // حرکت الماس‌ها
+  for (let i = gems.length-1; i >= 0; i--) {
+    const g = gems[i];
+    g.x -= state.speed * 0.85; // یکم آروم‌تر تا گرفتنش آسون‌تر باشه
+    g.spin += 0.04;
+    g.bob += 0.05;
+    g.pulse += 0.1;
+    if (!g.collected) {
+      const dx = g.x - golem.x;
+      const dy = (g.y + Math.sin(g.bob)*8) - (golem.y - 100);
+      if (Math.sqrt(dx*dx + dy*dy) < 110) {
+        g.collected = true;
+        state.shieldUntil = Date.now() + CONFIG.shieldDuration;
+        sfx.gem();
+        // انفجار ذرات بنفش
+        for (let j = 0; j < 40; j++) {
+          const ang = Math.random() * Math.PI * 2;
+          const sp = Math.random() * 12 + 4;
+          particles.push({
+            x: g.x, y: g.y,
+            vx: Math.cos(ang)*sp, vy: Math.sin(ang)*sp,
+            life: 50, color: Math.random() < 0.5 ? '#c8a8ff' : '#fff', size: Math.random()*5+2, type: 'magic',
+          });
+        }
+      }
+    }
+    if (g.x < -150) gems.splice(i, 1);
+  }
+
+  // ذرات
+  particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy;
+    if (p.type === 'magic') { p.vy += 0.05; p.vx *= 0.96; p.vy *= 0.96; }
+    else { p.vy += 0.3; }
+    p.life--;
+  });
+  for (let i = particles.length-1; i >= 0; i--) if (particles[i].life <= 0) particles.splice(i, 1);
+
+  if (state.shake > 0) state.shake--;
+  if (state.flash > 0) state.flash--;
+}
+
+// ============== رندر ==============
+function drawBackground() {
+  if (bgImage && bgReady) {
+    ctx.drawImage(bgImage, 0, 0, CONFIG.width, CONFIG.height);
+    return;
+  }
+
+  // ============== آسمون شب (مثل عکس: مشکی-بنفش با گرادیان) ==============
+  const sky = ctx.createLinearGradient(0, 0, 0, CONFIG.height);
+  sky.addColorStop(0, '#0d0a3a');       // بالا تیره‌ی بنفش
+  sky.addColorStop(0.4, '#1a1456');
+  sky.addColorStop(0.75, '#2a1f6e');
+  sky.addColorStop(1, '#3a2080');       // پایین کمی روشن‌تر
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+
+  // ============== ستاره‌های چهارپر درخشان ==============
+  stars.forEach(s => {
+    const alpha = 0.6 + Math.sin(s.twinkle) * 0.4;
+    drawSparkle(s.x, s.y, s.size * 2.5, alpha);
+  });
+
+  // ============== ماه نارنجی درخشان (سمت راست بالا) ==============
+  drawGlowingMoon();
+
+  // ============== ابرهای نازک افقی ==============
+  clouds.forEach(c => {
+    drawWispyCloud(c.x, c.y, c.w, c.opacity);
+  });
+
+  // ============== تپه‌ی دور پشتی (تیره) ==============
+  const hillFar = ctx.createLinearGradient(0, 740, 0, 900);
+  hillFar.addColorStop(0, '#2a1f5a');
+  hillFar.addColorStop(1, '#1a1240');
+  ctx.fillStyle = hillFar;
+  ctx.beginPath();
+  ctx.moveTo(0, 800);
+  for (let x = 0; x <= CONFIG.width; x += 30) {
+    const w = Math.sin((x + state.distance * 0.1) * 0.003) * 30 + Math.sin((x + state.distance * 0.1) * 0.009) * 12;
+    ctx.lineTo(x, 800 + w);
+  }
+  ctx.lineTo(CONFIG.width, CONFIG.height); ctx.lineTo(0, CONFIG.height); ctx.closePath();
+  ctx.fill();
+
+  // ============== درخت‌های لایه پشت (کوچیک، محو) ==============
+  trees.forEach(t => {
+    if (t.layer === 'back') drawBlobTree(t, true);
+  });
+
+  // ============== تپه‌ی برفی نرم سفید پشتی ==============
+  drawSnowHill(0.4, '#d8d0f0', '#a8a0d0', 760);
+
+  // ============== درخت‌های لایه جلو (بزرگ‌تر، پررنگ) ==============
+  trees.forEach(t => {
+    if (t.layer === 'front') drawBlobTree(t, false);
+  });
+
+  // ============== تپه‌ی برفی جلو ==============
+  drawSnowHill(0.7, '#e8e0ff', '#b8b0e0', 840);
+}
+
+// === ستاره چهارپر (sparkle) ===
+function drawSparkle(x, y, size, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = `rgba(255, 250, 220, ${alpha})`;
+  // شکل + با چهار پره
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.quadraticCurveTo(size * 0.15, -size * 0.15, size, 0);
+  ctx.quadraticCurveTo(size * 0.15, size * 0.15, 0, size);
+  ctx.quadraticCurveTo(-size * 0.15, size * 0.15, -size, 0);
+  ctx.quadraticCurveTo(-size * 0.15, -size * 0.15, 0, -size);
+  ctx.closePath();
+  ctx.fill();
+  // درخشش مرکزی
+  ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.25, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// === ماه درخشان نارنجی ===
+function drawGlowingMoon() {
+  const moonX = CONFIG.width - 280, moonY = 200, moonR = 95;
+
+  // هاله بزرگ بیرونی
+  const halo1 = ctx.createRadialGradient(moonX, moonY, moonR, moonX, moonY, moonR * 3.5);
+  halo1.addColorStop(0, 'rgba(255, 180, 80, 0.35)');
+  halo1.addColorStop(0.4, 'rgba(255, 140, 60, 0.15)');
+  halo1.addColorStop(1, 'rgba(255, 140, 60, 0)');
+  ctx.fillStyle = halo1;
+  ctx.fillRect(moonX - moonR * 3.5, moonY - moonR * 3.5, moonR * 7, moonR * 7);
+
+  // هاله نزدیک‌تر روشن‌تر
+  const halo2 = ctx.createRadialGradient(moonX, moonY, moonR * 0.7, moonX, moonY, moonR * 1.8);
+  halo2.addColorStop(0, 'rgba(255, 200, 100, 0.5)');
+  halo2.addColorStop(1, 'rgba(255, 180, 80, 0)');
+  ctx.fillStyle = halo2;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, moonR * 1.8, 0, Math.PI*2);
+  ctx.fill();
+
+  // بدنه ماه (گرادیان نارنجی-زرد)
+  const moonGrad = ctx.createRadialGradient(moonX - 25, moonY - 20, 5, moonX, moonY, moonR);
+  moonGrad.addColorStop(0, '#fff6c0');
+  moonGrad.addColorStop(0.4, '#ffd870');
+  moonGrad.addColorStop(0.8, '#ffa840');
+  moonGrad.addColorStop(1, '#e08020');
+  ctx.fillStyle = moonGrad;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, moonR, 0, Math.PI*2);
+  ctx.fill();
+
+  // کرتر و ناهمواری ماه
+  ctx.fillStyle = 'rgba(180, 100, 30, 0.35)';
+  ctx.beginPath(); ctx.arc(moonX - 25, moonY - 15, 14, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(moonX + 20, moonY + 5, 10, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(moonX - 5, moonY + 30, 8, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(moonX + 35, moonY - 25, 6, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(moonX - 35, moonY + 25, 9, 0, Math.PI*2); ctx.fill();
+
+  // درخشش بالا چپ
+  ctx.fillStyle = 'rgba(255, 250, 200, 0.5)';
+  ctx.beginPath();
+  ctx.ellipse(moonX - 30, moonY - 30, 18, 14, -0.4, 0, Math.PI*2);
+  ctx.fill();
+
+  // ستاره چهارپر بزرگ کنار ماه
+  drawSparkle(moonX - moonR - 30, moonY + 20, 8, 0.95);
+  drawSparkle(moonX + moonR + 25, moonY - 10, 6, 0.9);
+}
+
+// === ابر نازک افقی (مثل خط پنبه‌ای) ===
+function drawWispyCloud(x, y, w, opacity) {
+  ctx.save();
+  // چندین بیضی پشت سر هم
+  for (let i = 0; i < 4; i++) {
+    const cx = x + i * w * 0.18 - w * 0.27;
+    const cy = y + Math.sin(i * 1.5) * 4;
+    const cw = w * (0.35 - i * 0.05);
+    const ch = w * 0.04;
+    const a = opacity * (1 - i * 0.15);
+    ctx.fillStyle = `rgba(220, 210, 240, ${a})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+  // درخشش سفید روی ابر اصلی
+  ctx.fillStyle = `rgba(255, 255, 255, ${opacity * 0.6})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y, w * 0.3, w * 0.025, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// === تپه برفی موج‌دار ===
+function drawSnowHill(parallaxSpeed, color1, color2, baseY) {
+  const dist = state.distance * parallaxSpeed;
+  // بدنه تپه
+  const hillGrad = ctx.createLinearGradient(0, baseY - 60, 0, baseY + 100);
+  hillGrad.addColorStop(0, color1);
+  hillGrad.addColorStop(0.5, color2);
+  hillGrad.addColorStop(1, '#7a70a8');
+  ctx.fillStyle = hillGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, baseY + 50);
+  // قله‌های نرم
+  for (let x = 0; x <= CONFIG.width + 50; x += 12) {
+    const w1 = Math.sin((x + dist) * 0.0035) * 50;
+    const w2 = Math.sin((x + dist) * 0.011) * 18;
+    const w3 = Math.sin((x + dist) * 0.025) * 6;
+    ctx.lineTo(x, baseY + w1 + w2 + w3);
+  }
+  ctx.lineTo(CONFIG.width, CONFIG.height);
+  ctx.lineTo(0, CONFIG.height);
+  ctx.closePath();
+  ctx.fill();
+
+  // برق سفید روی لبه (snow highlight)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let x = 0; x <= CONFIG.width + 50; x += 12) {
+    const w1 = Math.sin((x + dist) * 0.0035) * 50;
+    const w2 = Math.sin((x + dist) * 0.011) * 18;
+    const w3 = Math.sin((x + dist) * 0.025) * 6;
+    const y = baseY + w1 + w2 + w3;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+// === درخت توپی رنگارنگ (مثل عکس) ===
+function drawBlobTree(t, isBack) {
+  ctx.save();
+  ctx.translate(t.x, t.y);
+  ctx.scale(t.scale * (isBack ? 0.7 : 1), t.scale * (isBack ? 0.7 : 1));
+
+  const c = TREE_COLORS[t.colorIdx];
+
+  // ============== تنه و شاخه‌های تیره (مثل بته خشک) ==============
+  ctx.strokeStyle = '#1a0a3a';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  // تنه اصلی
+  ctx.beginPath();
+  ctx.moveTo(0, 40);
+  ctx.lineTo(-3, -30);
+  ctx.stroke();
+  // شاخه‌ها
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-2, -10); ctx.lineTo(-30, -50);
+  ctx.moveTo(-30, -50); ctx.lineTo(-50, -70);
+  ctx.moveTo(-30, -50); ctx.lineTo(-20, -80);
+  ctx.moveTo(0, -5); ctx.lineTo(30, -45);
+  ctx.moveTo(30, -45); ctx.lineTo(50, -65);
+  ctx.moveTo(30, -45); ctx.lineTo(40, -80);
+  ctx.moveTo(-2, 5); ctx.lineTo(-15, -20);
+  ctx.moveTo(0, 0); ctx.lineTo(15, -25);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+
+  // ============== تاج برگ توپی (Blob با چندین حباب) ==============
+  // پشت (تیره)
+  ctx.fillStyle = c.shadow;
+  drawBlobShape(0, -55, 78);
+
+  // اصلی (پررنگ)
+  ctx.fillStyle = c.main;
+  drawBlobShape(0, -60, 70);
+
+  // درخشش بالا (highlight)
+  ctx.fillStyle = c.highlight;
+  ctx.beginPath();
+  ctx.ellipse(-15, -85, 35, 22, -0.3, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(20, -75, 25, 15, 0.2, 0, Math.PI*2);
+  ctx.fill();
+
+  // درخشش نارنجی روی لبه (مثل عکس - نور ماه)
+  ctx.fillStyle = 'rgba(255, 180, 100, 0.4)';
+  ctx.beginPath();
+  ctx.ellipse(35, -65, 12, 22, 0.4, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(28, -90, 10, 8, 0.4, 0, Math.PI*2);
+  ctx.fill();
+
+  // یه نقطه تزئینی (مثل میوه/حباب کوچک)
+  ctx.fillStyle = c.shadow;
+  ctx.beginPath();
+  ctx.arc(-5, -55, 6, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(150, 200, 230, 0.6)';
+  ctx.beginPath();
+  ctx.arc(-7, -57, 4, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// === شکل توپی (تاج درخت) با حباب‌های نرم ===
+function drawBlobShape(cx, cy, size) {
+  ctx.beginPath();
+  // ساخت شکل ابری از چندین بیضی همپوشان
+  ctx.ellipse(cx, cy, size, size * 1.1, 0, 0, Math.PI*2);
+  ctx.ellipse(cx - size * 0.6, cy + size * 0.2, size * 0.55, size * 0.5, 0, 0, Math.PI*2);
+  ctx.ellipse(cx + size * 0.6, cy + size * 0.1, size * 0.5, size * 0.5, 0, 0, Math.PI*2);
+  ctx.ellipse(cx - size * 0.3, cy - size * 0.6, size * 0.5, size * 0.45, 0, 0, Math.PI*2);
+  ctx.ellipse(cx + size * 0.4, cy - size * 0.5, size * 0.5, size * 0.45, 0, 0, Math.PI*2);
+  ctx.ellipse(cx, cy - size * 0.85, size * 0.35, size * 0.3, 0, 0, Math.PI*2);
+  ctx.fill();
+}
+
+// تابع قدیمی drawTree (حالا استفاده نمیشه — برای سازگاری حفظ شده)
+function drawTree(x, y, scale, color) {
+  // (deprecated)
+}
+
+// ============== هواپیمای ملخی قدیمی با پرچم SEISMIC ==============
+function drawPlane(p) {
+  ctx.save();
+  const yOffset = Math.sin(p.bob) * 8;
+  ctx.translate(p.x, p.y + yOffset);
+  // یکم کج به سمت بالا
+  ctx.rotate(Math.sin(p.bob) * 0.03);
+
+  // ============== سایه‌ی پشتی (دود ملایم) ==============
+  for (let i = 0; i < 6; i++) {
+    const sx = -80 - i * 25;
+    const sy = (i % 2) * 4 - 2;
+    const sr = 8 - i * 0.5;
+    const alpha = 0.25 - i * 0.04;
+    ctx.fillStyle = `rgba(220, 220, 220, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // ============== پرچم پشتی (موج‌دار با SEISMIC) ==============
+  const flagStartX = 5;       // از پشت دم
+  const flagLen = 180;
+  const flagH = 50;
+  // طناب اتصال
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(flagStartX + 8, -5);
+  ctx.stroke();
+
+  // بدنه پرچم با موج (سه قطعه با رنگ متفاوت)
+  const segs = 18;
+  for (let s = 0; s < segs; s++) {
+    const t1 = s / segs;
+    const t2 = (s + 1) / segs;
+    const x1 = flagStartX + flagLen * t1;
+    const x2 = flagStartX + flagLen * t2;
+    const w1 = Math.sin(p.flagWave + t1 * 5) * 6 * t1;
+    const w2 = Math.sin(p.flagWave + t2 * 5) * 6 * t2;
+    const yTop1 = -5 + w1;
+    const yBot1 = -5 + flagH + w1;
+    const yTop2 = -5 + w2;
+    const yBot2 = -5 + flagH + w2;
+    // گرادیان رنگ از قرمز روشن به قرمز تیره
+    const segGrad = ctx.createLinearGradient(0, yTop1, 0, yBot1);
+    segGrad.addColorStop(0, '#ff4444');
+    segGrad.addColorStop(0.5, '#dd2222');
+    segGrad.addColorStop(1, '#aa1010');
+    ctx.fillStyle = segGrad;
+    ctx.beginPath();
+    ctx.moveTo(x1, yTop1);
+    ctx.lineTo(x2, yTop2);
+    ctx.lineTo(x2, yBot2);
+    ctx.lineTo(x1, yBot1);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // حاشیه پرچم (بالا و پایین)
+  ctx.strokeStyle = '#7a0808';
+  ctx.lineWidth = 2;
+  // لبه بالا
+  ctx.beginPath();
+  for (let s = 0; s <= segs; s++) {
+    const t = s / segs;
+    const x = flagStartX + flagLen * t;
+    const w = Math.sin(p.flagWave + t * 5) * 6 * t;
+    const y = -5 + w;
+    if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  // لبه پایین
+  ctx.beginPath();
+  for (let s = 0; s <= segs; s++) {
+    const t = s / segs;
+    const x = flagStartX + flagLen * t;
+    const w = Math.sin(p.flagWave + t * 5) * 6 * t;
+    const y = -5 + flagH + w;
+    if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // متن SEISMIC با موج
+  ctx.save();
+  ctx.font = 'bold 32px "Trebuchet MS", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const text = 'SEISMIC';
+  const cx = flagStartX + flagLen * 0.5;
+  // محاسبه موج وسط برای جابه‌جایی متن
+  const midWave = Math.sin(p.flagWave + 0.5 * 5) * 6 * 0.5;
+  // سایه متن
+  ctx.fillStyle = 'rgba(60, 0, 0, 0.6)';
+  ctx.fillText(text, cx + 2, -5 + flagH/2 + midWave + 2);
+  // متن سفید
+  ctx.fillStyle = '#fff';
+  ctx.fillText(text, cx, -5 + flagH/2 + midWave);
+  // خط زیر متن
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  const textW = ctx.measureText(text).width;
+  ctx.beginPath();
+  ctx.moveTo(cx - textW/2 - 5, -5 + flagH/2 + midWave + 18);
+  ctx.lineTo(cx + textW/2 + 5, -5 + flagH/2 + midWave + 18);
+  ctx.stroke();
+  ctx.restore();
+
+  // ============== بدنه‌ی هواپیما ==============
+  // بدنه اصلی (شکل دوک باریک)
+  const bodyGrad = ctx.createLinearGradient(0, -20, 0, 20);
+  bodyGrad.addColorStop(0, '#f0d090');
+  bodyGrad.addColorStop(0.4, '#d8a050');
+  bodyGrad.addColorStop(1, '#8a5020');
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(-60, 0);    // دم
+  ctx.lineTo(-50, -15);
+  ctx.lineTo(20, -22);   // بالای کابین
+  ctx.lineTo(60, -12);   // دماغه بالا
+  ctx.lineTo(75, 0);     // نوک دماغه
+  ctx.lineTo(60, 12);    // دماغه پایین
+  ctx.lineTo(-50, 15);
+  ctx.closePath();
+  ctx.fill();
+  // خط دور
+  ctx.strokeStyle = '#3a2010';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // خط جدا کننده افقی (نوار)
+  ctx.strokeStyle = '#7a4015';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-55, 2);
+  ctx.lineTo(60, 5);
+  ctx.stroke();
+
+  // بال بالا (Biplane - دو بال بالا و پایین)
+  ctx.fillStyle = '#e8c878';
+  ctx.beginPath();
+  ctx.moveTo(-20, -45);
+  ctx.lineTo(40, -48);
+  ctx.lineTo(45, -38);
+  ctx.lineTo(-15, -35);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#3a2010';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // سایه روی بال
+  ctx.fillStyle = 'rgba(60, 30, 10, 0.2)';
+  ctx.fillRect(-15, -41, 55, 3);
+
+  // ستون‌های اتصال بال بالا به بدنه
+  ctx.strokeStyle = '#3a2010';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-10, -38); ctx.lineTo(-5, -22);
+  ctx.moveTo(30, -42); ctx.lineTo(25, -22);
+  ctx.stroke();
+  // ستون تیره وسط
+  ctx.beginPath();
+  ctx.moveTo(10, -38); ctx.lineTo(12, -22);
+  ctx.stroke();
+
+  // بال پایین
+  ctx.fillStyle = '#d8b868';
+  ctx.beginPath();
+  ctx.moveTo(-15, 18);
+  ctx.lineTo(35, 20);
+  ctx.lineTo(40, 30);
+  ctx.lineTo(-10, 28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#3a2010';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // دم عمودی
+  ctx.fillStyle = '#e8c878';
+  ctx.beginPath();
+  ctx.moveTo(-60, 0);
+  ctx.lineTo(-55, -25);
+  ctx.lineTo(-45, -25);
+  ctx.lineTo(-42, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#3a2010';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // دم افقی
+  ctx.fillStyle = '#e8c878';
+  ctx.beginPath();
+  ctx.moveTo(-60, -3);
+  ctx.lineTo(-72, -8);
+  ctx.lineTo(-72, 8);
+  ctx.lineTo(-60, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // کابین خلبان (پنجره بیضوی)
+  const cockpitGrad = ctx.createRadialGradient(-5, -18, 2, 0, -15, 12);
+  cockpitGrad.addColorStop(0, '#a0d8f0');
+  cockpitGrad.addColorStop(0.6, '#5090c0');
+  cockpitGrad.addColorStop(1, '#204060');
+  ctx.fillStyle = cockpitGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -18, 12, 8, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.strokeStyle = '#3a2010';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // برق روی کابین
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.beginPath();
+  ctx.ellipse(-3, -21, 3, 1.5, -0.3, 0, Math.PI*2);
+  ctx.fill();
+
+  // خلبان کوچک (کلاه و عینک)
+  ctx.fillStyle = '#5a3a20';
+  ctx.beginPath();
+  ctx.arc(0, -19, 4, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath();
+  ctx.arc(0, -18, 2.5, 0, Math.PI*2);
+  ctx.fill();
+
+  // ============== ملخ جلویی (چرخان) ==============
+  ctx.save();
+  ctx.translate(75, 0);
+  // محور
+  ctx.fillStyle = '#3a2010';
+  ctx.beginPath();
+  ctx.arc(0, 0, 5, 0, Math.PI*2);
+  ctx.fill();
+  // ملخ (دو پره)
+  ctx.rotate(p.propeller);
+  // پره‌ی محو (شفاف چون داره می‌چرخه)
+  ctx.fillStyle = 'rgba(80, 60, 40, 0.5)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 4, 35, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+  // دایره‌ی محو ملخ (افکت چرخش سریع)
+  ctx.fillStyle = 'rgba(120, 100, 80, 0.15)';
+  ctx.beginPath();
+  ctx.arc(75, 0, 35, 0, Math.PI*2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(80, 60, 40, 0.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(75, 0, 35, 0, Math.PI*2);
+  ctx.stroke();
+  // مرکز ملخ
+  ctx.fillStyle = '#2a1810';
+  ctx.beginPath();
+  ctx.arc(75, 0, 6, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = '#5a3a20';
+  ctx.beginPath();
+  ctx.arc(75, 0, 3, 0, Math.PI*2);
+  ctx.fill();
+
+  // نشان روی بدنه (یه ستاره کوچک نمادی)
+  ctx.fillStyle = '#aa1010';
+  ctx.beginPath();
+  ctx.arc(-15, 0, 7, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(-15, 0, 4, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = '#aa1010';
+  ctx.font = 'bold 8px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('★', -15, 0);
+
+  ctx.restore();
+}
+
+
+function drawGround() {
+  const groundTop = CONFIG.groundY + 50;  // بالای لبه‌ی برفی
+  const dist = state.distance;
+
+  // ============== لایه ۱: کف پشتی (دیوار آجری بنفش تیره) ==============
+  // یه نوار افقی محو پشتی برای حس عمق
+  const backRowGrad = ctx.createLinearGradient(0, groundTop + 5, 0, groundTop + 35);
+  backRowGrad.addColorStop(0, '#3a2868');
+  backRowGrad.addColorStop(1, '#2a1a50');
+  ctx.fillStyle = backRowGrad;
+  ctx.fillRect(0, groundTop + 5, CONFIG.width, 30);
+
+  // ============== لایه ۲: لبه‌ی برفی موج‌دار بالای زمین ==============
+  // قاعده‌ی برف
+  ctx.fillStyle = '#dbd4f5';
+  ctx.beginPath();
+  ctx.moveTo(0, groundTop);
+  for (let x = 0; x <= CONFIG.width; x += 8) {
+    const w = Math.sin((x + dist * 0.7) * 0.013) * 8 + Math.sin((x + dist * 0.7) * 0.04) * 3;
+    ctx.lineTo(x, groundTop + w);
+  }
+  // برف می‌چکه (سوراخ‌های آویز)
+  for (let x = CONFIG.width; x >= 0; x -= 12) {
+    const baseW = Math.sin((x + dist * 0.7) * 0.013) * 8 + Math.sin((x + dist * 0.7) * 0.04) * 3;
+    const drip = Math.abs(Math.sin((x + dist * 0.7) * 0.06)) * 16 + 4;
+    ctx.lineTo(x, groundTop + baseW + drip + 12);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // درخشش سفید روی لبه
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let x = 0; x <= CONFIG.width; x += 8) {
+    const w = Math.sin((x + dist * 0.7) * 0.013) * 8 + Math.sin((x + dist * 0.7) * 0.04) * 3;
+    if (x === 0) ctx.moveTo(x, groundTop + w); else ctx.lineTo(x, groundTop + w);
+  }
+  ctx.stroke();
+
+  // سایه آبی زیر برف
+  ctx.fillStyle = 'rgba(120, 130, 220, 0.4)';
+  ctx.beginPath();
+  ctx.moveTo(0, groundTop + 22);
+  for (let x = 0; x <= CONFIG.width; x += 8) {
+    const w = Math.sin((x + dist * 0.7) * 0.013) * 8 + Math.sin((x + dist * 0.7) * 0.04) * 3;
+    const drip = Math.abs(Math.sin((x + dist * 0.7) * 0.06)) * 16 + 4;
+    ctx.lineTo(x, groundTop + w + drip + 4);
+  }
+  for (let x = CONFIG.width; x >= 0; x -= 8) {
+    const w = Math.sin((x + dist * 0.7) * 0.013) * 8 + Math.sin((x + dist * 0.7) * 0.04) * 3;
+    const drip = Math.abs(Math.sin((x + dist * 0.7) * 0.06)) * 16 + 4;
+    ctx.lineTo(x, groundTop + w + drip + 12);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // ============== لایه ۳: بدنه‌ی آجری بنفش (سنگ‌چینی) ==============
+  const brickTop = groundTop + 40;
+  const brickH = CONFIG.height - brickTop;
+
+  // پس‌زمینه‌ی بدنه (گرادیان بنفش تیره)
+  const bodyGrad = ctx.createLinearGradient(0, brickTop, 0, CONFIG.height);
+  bodyGrad.addColorStop(0, '#5a3a9a');
+  bodyGrad.addColorStop(0.4, '#4a2a85');
+  bodyGrad.addColorStop(1, '#2a1555');
+  ctx.fillStyle = bodyGrad;
+  ctx.fillRect(0, brickTop, CONFIG.width, brickH);
+
+  // === آجرهای ردیف ۱ (بزرگ، نزدیک به برف) ===
+  const brickRowH = 38;
+  drawBrickRow(brickTop + 2, brickRowH, 130, dist * 1.0, 0, '#6a4aaa', '#4a2a85', '#3a1d6e');
+
+  // === آجرهای ردیف ۲ (offset برای الگوی چیدن) ===
+  drawBrickRow(brickTop + 2 + brickRowH + 4, brickRowH, 130, dist * 1.0, 65, '#5a3a98', '#3d2275', '#2a1560');
+
+  // === آجرهای ردیف ۳ ===
+  drawBrickRow(brickTop + 2 + (brickRowH + 4) * 2, brickRowH, 130, dist * 1.0, 0, '#4a2d88', '#321d65', '#221050');
+
+  // ============== چمن‌های ریز روی لبه (مثل عکس) ==============
+  ctx.strokeStyle = '#3a2a70';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 35; i++) {
+    const baseX = ((i * 145 + 30) - dist * 0.7) % (CONFIG.width + 200);
+    const x = baseX < 0 ? baseX + CONFIG.width + 200 : baseX;
+    const y = groundTop + 6 + Math.sin(i * 1.3) * 2;
+    const h = 7 + (i % 3) * 3;
+    const sway = Math.sin(Date.now() * 0.002 + i) * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + sway, y - h * 0.5, x + sway * 1.5, y - h);
+    ctx.stroke();
+    // برگ کناری
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y);
+    ctx.quadraticCurveTo(x + 3 + sway, y - h * 0.4, x + 4 + sway, y - h * 0.7);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+
+  // ============== ذرات نورانی شناور جلو ==============
+  for (let i = 0; i < 12; i++) {
+    const baseX = (i * 180 - dist * 1.4) % (CONFIG.width + 200);
+    const x = baseX < 0 ? baseX + CONFIG.width + 200 : baseX;
+    const float = Math.sin(Date.now() * 0.002 + i) * 12;
+    const y = groundTop + 60 + (i * 23) % 100 + float;
+    const alpha = 0.3 + Math.sin(Date.now() * 0.003 + i * 2) * 0.2;
+    const sg = ctx.createRadialGradient(x, y, 0, x, y, 7);
+    sg.addColorStop(0, `rgba(255, 220, 255, ${alpha})`);
+    sg.addColorStop(1, 'rgba(220, 180, 255, 0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    ctx.beginPath(); ctx.arc(x, y, 1.2, 0, Math.PI*2); ctx.fill();
+  }
+
+  // ذرات زمین قبلی (هنگام دویدن)
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  groundParticles.forEach(p => {
+    ctx.globalAlpha = p.life / 60;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+// === رسم یک ردیف آجر ===
+function drawBrickRow(yTop, h, w, dist, offset, light, mid, dark) {
+  const totalW = CONFIG.width + w * 2;
+  const startX = -((dist + offset) % w) - w;
+  for (let x = startX; x < totalW; x += w) {
+    // سایه پایین
+    ctx.fillStyle = dark;
+    ctx.fillRect(x + 2, yTop + h - 6, w - 4, 6);
+    // بدنه آجر
+    const bg = ctx.createLinearGradient(0, yTop, 0, yTop + h);
+    bg.addColorStop(0, light);
+    bg.addColorStop(0.5, mid);
+    bg.addColorStop(1, dark);
+    ctx.fillStyle = bg;
+    ctx.fillRect(x + 2, yTop + 2, w - 4, h - 6);
+    // درخشش بالا
+    ctx.fillStyle = 'rgba(255, 220, 255, 0.18)';
+    ctx.fillRect(x + 4, yTop + 3, w - 8, 4);
+    // خط ترک ریز
+    ctx.fillStyle = 'rgba(30, 15, 50, 0.4)';
+    ctx.fillRect(x + 2, yTop + h - 4, w - 4, 2);
+  }
+}
+
+// ============== رسم غول سنگی (کامل، کوچیک‌تر، با ترک‌های زرد + الماس سینه) ==============
+function drawGolem() {
+  const x = golem.x, y = golem.y;
+  const shielded = isShielded();
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // ابر گرد و خاک پشت
+  dustClouds.forEach(d => {
+    ctx.globalAlpha = (d.life / 40) * 0.4;
+    const dGrad = ctx.createRadialGradient(d.x - x, d.y - y, 0, d.x - x, d.y - y, d.size);
+    dGrad.addColorStop(0, '#d4c0a8');
+    dGrad.addColorStop(1, 'rgba(180, 150, 120, 0)');
+    ctx.fillStyle = dGrad;
+    ctx.beginPath(); ctx.arc(d.x - x, d.y - y, d.size, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // افکت آسیب‌ناپذیری چشمک‌زن
+  if (golem.invuln > 0 && Math.floor(golem.invuln/5) % 2 === 0) {
+    ctx.globalAlpha = 0.4;
+  }
+
+  // سایه روی زمین
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(0, -5, 70, 12, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  const walk = Math.sin(golem.walkFrame) * 3;
+  const inAir = !golem.onGround;
+  const bodyBob = inAir ? 0 : Math.abs(Math.cos(golem.walkFrame)) * 4;
+
+  // === رنگ‌های غول (قهوه‌ای تیره مثل عکس) ===
+  const ROCK_DARK = '#3d2415';
+  const ROCK_MID = '#6b3d22';
+  const ROCK_LIGHT = '#8a5535';
+  const CRACK = '#f5d020';      // ترک‌های زرد طلایی
+  const OUTLINE = '#1a0a05';
+
+  // ============== پاها ==============
+  // پای چپ (عقب)
+  ctx.save();
+  ctx.translate(-22, -15);
+  const legL_swing = inAir ? -0.25 : Math.sin(golem.walkFrame) * 0.18;
+  const legL_lift = inAir ? -8 : (Math.sin(golem.walkFrame) > 0 ? -Math.sin(golem.walkFrame) * 8 : 0);
+  ctx.rotate(legL_swing);
+  drawGolemLegV2(legL_lift, ROCK_DARK, ROCK_MID, ROCK_LIGHT, CRACK, OUTLINE);
+  ctx.restore();
+
+  // پای راست (جلو)
+  ctx.save();
+  ctx.translate(22, -15);
+  const legR_swing = inAir ? 0.25 : -Math.sin(golem.walkFrame) * 0.18;
+  const legR_lift = inAir ? -8 : (Math.sin(golem.walkFrame) < 0 ? Math.sin(golem.walkFrame) * 8 : 0);
+  ctx.rotate(legR_swing);
+  drawGolemLegV2(legR_lift, ROCK_DARK, ROCK_MID, ROCK_LIGHT, CRACK, OUTLINE);
+  ctx.restore();
+
+  // ============== بدن (شامل تنه + دست‌ها + سر) ==============
+  ctx.save();
+  ctx.translate(0, -bodyBob);
+
+  // --- دست چپ (عقب، پشت بدن) ---
+  ctx.save();
+  ctx.translate(-50, -85);
+  const armL_swing = inAir ? -0.3 : Math.sin(golem.walkFrame) * 0.22;
+  ctx.rotate(armL_swing);
+  drawGolemArmV2(true, ROCK_DARK, ROCK_MID, ROCK_LIGHT, CRACK, OUTLINE);
+  ctx.restore();
+
+  // --- تنه (سینه + شکم) ---
+  drawGolemTorso(ROCK_DARK, ROCK_MID, ROCK_LIGHT, CRACK, OUTLINE);
+
+  // --- دست راست (جلو) ---
+  ctx.save();
+  ctx.translate(50, -85);
+  const armR_swing = inAir ? 0.3 : -Math.sin(golem.walkFrame) * 0.22;
+  ctx.rotate(armR_swing);
+  drawGolemArmV2(false, ROCK_DARK, ROCK_MID, ROCK_LIGHT, CRACK, OUTLINE);
+  ctx.restore();
+
+  // --- سر ---
+  ctx.save();
+  ctx.translate(0, -135 + Math.sin(golem.walkFrame*2)*1.5);
+  drawGolemHeadV2(ROCK_DARK, ROCK_MID, ROCK_LIGHT, CRACK, OUTLINE);
+  ctx.restore();
+
+  ctx.restore(); // bodyBob
+
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // ============== سپر محافظ ==============
+  if (shielded) {
+    drawShield(x, y - 75);
+  }
+}
+
+// ============== پا (کامل: ران + ساق + کفش) ==============
+function drawGolemLegV2(offsetY, dark, mid, light, crack, outline) {
+  // ران
+  const thighGrad = ctx.createLinearGradient(-18, 0, 18, 0);
+  thighGrad.addColorStop(0, dark);
+  thighGrad.addColorStop(0.5, mid);
+  thighGrad.addColorStop(1, light);
+  ctx.fillStyle = thighGrad;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-15, 0);
+  ctx.lineTo(-18, 30 + offsetY);
+  ctx.lineTo(16, 32 + offsetY);
+  ctx.lineTo(15, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // ساق (مفصل زانو شکسته)
+  ctx.beginPath();
+  ctx.moveTo(-17, 28 + offsetY);
+  ctx.lineTo(-20, 58 + offsetY);
+  ctx.lineTo(20, 60 + offsetY);
+  ctx.lineTo(17, 28 + offsetY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // پا/کفش سنگی
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.moveTo(-22, 56 + offsetY);
+  ctx.lineTo(-26, 78 + offsetY);
+  ctx.lineTo(28, 80 + offsetY);
+  ctx.lineTo(24, 56 + offsetY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // ترک زرد روی ران (مثل عکس)
+  ctx.strokeStyle = crack;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-8, 3); ctx.lineTo(-5, 15); ctx.lineTo(-10, 25 + offsetY);
+  ctx.stroke();
+  // ترک ساق
+  ctx.beginPath();
+  ctx.moveTo(5, 32 + offsetY); ctx.lineTo(8, 45 + offsetY); ctx.lineTo(3, 55 + offsetY);
+  ctx.stroke();
+}
+
+// ============== تنه (سینه با الماس بنفش) ==============
+function drawGolemTorso(dark, mid, light, crack, outline) {
+  // پایین تنه (لگن)
+  const pelvisGrad = ctx.createLinearGradient(-40, 0, 40, 0);
+  pelvisGrad.addColorStop(0, dark);
+  pelvisGrad.addColorStop(0.5, mid);
+  pelvisGrad.addColorStop(1, light);
+  ctx.fillStyle = pelvisGrad;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-38, -15);
+  ctx.lineTo(-42, -45);
+  ctx.lineTo(42, -45);
+  ctx.lineTo(38, -15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // سینه/شانه‌ها
+  const chestGrad = ctx.createLinearGradient(-55, 0, 55, 0);
+  chestGrad.addColorStop(0, dark);
+  chestGrad.addColorStop(0.4, mid);
+  chestGrad.addColorStop(0.7, light);
+  chestGrad.addColorStop(1, dark);
+  ctx.fillStyle = chestGrad;
+  ctx.beginPath();
+  ctx.moveTo(-50, -45);   // پایین چپ
+  ctx.lineTo(-55, -100);  // وسط چپ
+  ctx.lineTo(-45, -120);  // شانه چپ
+  ctx.lineTo(45, -120);   // شانه راست
+  ctx.lineTo(55, -100);   // وسط راست
+  ctx.lineTo(50, -45);    // پایین راست
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // هایلایت گوشه بالا چپ
+  ctx.fillStyle = 'rgba(255, 200, 150, 0.25)';
+  ctx.beginPath();
+  ctx.moveTo(-50, -110);
+  ctx.lineTo(-45, -120);
+  ctx.lineTo(-30, -115);
+  ctx.lineTo(-40, -90);
+  ctx.closePath();
+  ctx.fill();
+
+  // ترک‌های زرد بدن (مثل عکس)
+  ctx.strokeStyle = crack;
+  ctx.lineWidth = 2;
+  // ترک چپ
+  ctx.beginPath();
+  ctx.moveTo(-40, -110); ctx.lineTo(-35, -80); ctx.lineTo(-42, -55); ctx.lineTo(-38, -40);
+  ctx.stroke();
+  // ترک راست
+  ctx.beginPath();
+  ctx.moveTo(38, -115); ctx.lineTo(42, -90); ctx.lineTo(36, -65);
+  ctx.stroke();
+  // ترک‌های لگن
+  ctx.beginPath();
+  ctx.moveTo(-20, -42); ctx.lineTo(-15, -30); ctx.lineTo(-22, -18);
+  ctx.moveTo(18, -42); ctx.lineTo(25, -25);
+  ctx.stroke();
+
+  // خط جدا کننده سینه و شکم
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-50, -45); ctx.lineTo(50, -45);
+  ctx.stroke();
+
+  // ============== الماس بنفش روی سینه (مرکز پاور) ==============
+  const t = Date.now() / 1000;
+  const gemPulse = Math.sin(t * 2) * 0.1 + 1;
+  ctx.save();
+  ctx.translate(0, -82);
+  ctx.scale(gemPulse, gemPulse);
+
+  // هاله صورتی پشت
+  const haloGrad = ctx.createRadialGradient(0, 0, 5, 0, 0, 28);
+  haloGrad.addColorStop(0, 'rgba(255, 130, 220, 0.7)');
+  haloGrad.addColorStop(0.5, 'rgba(255, 130, 220, 0.3)');
+  haloGrad.addColorStop(1, 'rgba(255, 130, 220, 0)');
+  ctx.fillStyle = haloGrad;
+  ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI*2); ctx.fill();
+
+  // الماس کوچک روی سینه
+  // وجه چپ (روشن)
+  ctx.fillStyle = '#e0b8f0';
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(-10, -6);
+  ctx.lineTo(-11, 6);
+  ctx.lineTo(-3, 14);
+  ctx.lineTo(0, 4);
+  ctx.closePath();
+  ctx.fill();
+  // وجه راست (تیره‌تر)
+  ctx.fillStyle = '#a878c0';
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(10, -6);
+  ctx.lineTo(11, 6);
+  ctx.lineTo(-3, 14);
+  ctx.lineTo(0, 4);
+  ctx.closePath();
+  ctx.fill();
+  // خطوط برش
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -14); ctx.lineTo(0, 4); ctx.lineTo(-3, 14);
+  ctx.moveTo(-10, -6); ctx.lineTo(0, 4); ctx.lineTo(10, -6);
+  ctx.stroke();
+  // برق سفید
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath(); ctx.arc(-3, -4, 1.5, 0, Math.PI*2); ctx.fill();
+
+  ctx.restore();
+}
+
+// ============== دست (شانه + بازو + ساعد + مشت) ==============
+function drawGolemArmV2(isLeft, dark, mid, light, crack, outline) {
+  // مرجع: 0,0 = نقطه‌ی اتصال شانه
+  const armGrad = ctx.createLinearGradient(-20, 0, 20, 0);
+  if (isLeft) {
+    armGrad.addColorStop(0, dark);
+    armGrad.addColorStop(0.5, mid);
+    armGrad.addColorStop(1, light);
+  } else {
+    armGrad.addColorStop(0, mid);
+    armGrad.addColorStop(0.5, light);
+    armGrad.addColorStop(1, dark);
+  }
+  ctx.fillStyle = armGrad;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 2.5;
+
+  // شانه/بازو
+  ctx.beginPath();
+  ctx.moveTo(-20, -10);
+  ctx.lineTo(-22, 30);
+  ctx.lineTo(22, 32);
+  ctx.lineTo(20, -10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // ساعد
+  ctx.beginPath();
+  ctx.moveTo(-22, 28);
+  ctx.lineTo(-25, 65);
+  ctx.lineTo(25, 67);
+  ctx.lineTo(22, 28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // مشت سنگی
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.moveTo(-28, 63);
+  ctx.lineTo(-32, 95);
+  ctx.lineTo(32, 97);
+  ctx.lineTo(28, 63);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // هایلایت
+  ctx.fillStyle = 'rgba(255, 200, 150, 0.3)';
+  ctx.beginPath();
+  ctx.moveTo(-18, -8);
+  ctx.lineTo(-13, -6);
+  ctx.lineTo(-15, 25);
+  ctx.lineTo(-22, 25);
+  ctx.closePath();
+  ctx.fill();
+
+  // ترک‌های زرد روی دست
+  ctx.strokeStyle = crack;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(0, -5); ctx.lineTo(5, 15); ctx.lineTo(-3, 28);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-8, 35); ctx.lineTo(-2, 55);
+  ctx.stroke();
+
+  // خط مفصل (آرنج، مچ)
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-22, 28); ctx.lineTo(22, 30);
+  ctx.moveTo(-25, 64); ctx.lineTo(25, 66);
+  ctx.stroke();
+}
+
+// ============== سر ==============
+function drawGolemHeadV2(dark, mid, light, crack, outline) {
+  // سر مکعبی
+  const headGrad = ctx.createLinearGradient(-42, 0, 42, 0);
+  headGrad.addColorStop(0, dark);
+  headGrad.addColorStop(0.4, mid);
+  headGrad.addColorStop(0.7, light);
+  headGrad.addColorStop(1, dark);
+  ctx.fillStyle = headGrad;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 3;
+
+  ctx.beginPath();
+  ctx.moveTo(-38, -30);
+  ctx.lineTo(-32, -38);
+  ctx.lineTo(32, -38);
+  ctx.lineTo(38, -30);
+  ctx.lineTo(42, 8);
+  ctx.lineTo(35, 18);
+  ctx.lineTo(-35, 18);
+  ctx.lineTo(-42, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // هایلایت بالا
+  ctx.fillStyle = 'rgba(255, 200, 150, 0.3)';
+  ctx.beginPath();
+  ctx.moveTo(-32, -38);
+  ctx.lineTo(32, -38);
+  ctx.lineTo(28, -30);
+  ctx.lineTo(-28, -30);
+  ctx.closePath();
+  ctx.fill();
+
+  // چشم‌ها (هلال خندان)
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = 'round';
+  // چپ
+  ctx.beginPath();
+  ctx.arc(-16, -10, 7, Math.PI + 0.3, Math.PI*2 - 0.3, false);
+  ctx.stroke();
+  // راست
+  ctx.beginPath();
+  ctx.arc(16, -10, 7, Math.PI + 0.3, Math.PI*2 - 0.3, false);
+  ctx.stroke();
+  // برق چشم
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-16, -12, 1.5, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(16, -12, 1.5, 0, Math.PI*2); ctx.fill();
+  ctx.lineCap = 'butt';
+
+  // ترک زرد روی سر (مثل عکس)
+  ctx.strokeStyle = crack;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-25, -25); ctx.lineTo(-18, -18); ctx.lineTo(-22, -5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(28, -22); ctx.lineTo(32, -8); ctx.lineTo(26, 5);
+  ctx.stroke();
+
+  // خط دهان (لبخند کوچک)
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, 6, 0.3, Math.PI - 0.3);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+}
+
+// ============== سپر محافظ ==============
+function drawShield(cx, cy) {
+  const t = Date.now() / 1000;
+  const remaining = state.shieldUntil - Date.now();
+  const fadeIn = Math.min(1, (CONFIG.shieldDuration - remaining) / 300);
+  const fadeOut = Math.min(1, remaining / 600);
+  const alpha = Math.min(fadeIn, fadeOut);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  const radius = 130;
+  const pulse = Math.sin(t * 4) * 8;
+
+  // هاله بیرونی (نور پراکنده)
+  const outerGrad = ctx.createRadialGradient(0, 0, radius - 20, 0, 0, radius + 50 + pulse);
+  outerGrad.addColorStop(0, `rgba(170, 130, 255, 0)`);
+  outerGrad.addColorStop(0.5, `rgba(170, 130, 255, ${0.25 * alpha})`);
+  outerGrad.addColorStop(1, `rgba(170, 130, 255, 0)`);
+  ctx.fillStyle = outerGrad;
+  ctx.beginPath(); ctx.arc(0, 0, radius + 50 + pulse, 0, Math.PI*2); ctx.fill();
+
+  // حلقه‌ی اصلی سپر (هلال کمرنگ)
+  ctx.strokeStyle = `rgba(200, 170, 255, ${0.6 * alpha})`;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius + pulse, 0, Math.PI*2);
+  ctx.stroke();
+
+  // حلقه داخلی روشن‌تر
+  ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 * alpha})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius - 5 + pulse, 0, Math.PI*2);
+  ctx.stroke();
+
+  // پر کردن داخل با گرادیان شفاف (هلال‌گونه)
+  const innerGrad = ctx.createRadialGradient(0, 0, radius - 60, 0, 0, radius);
+  innerGrad.addColorStop(0, `rgba(180, 140, 255, 0)`);
+  innerGrad.addColorStop(0.7, `rgba(180, 140, 255, ${0.05 * alpha})`);
+  innerGrad.addColorStop(1, `rgba(220, 180, 255, ${0.2 * alpha})`);
+  ctx.fillStyle = innerGrad;
+  ctx.beginPath(); ctx.arc(0, 0, radius + pulse, 0, Math.PI*2); ctx.fill();
+
+  // شش‌ضلعی‌های انرژی چرخان
+  ctx.strokeStyle = `rgba(220, 180, 255, ${0.5 * alpha})`;
+  ctx.lineWidth = 1.5;
+  for (let ring = 0; ring < 2; ring++) {
+    const r = radius - 25 - ring * 15;
+    const rot = t * (ring === 0 ? 0.5 : -0.7);
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const ang = rot + (i * Math.PI * 2 / 6);
+      const px = Math.cos(ang) * r;
+      const py = Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // ذرات کوچک گردان روی سپر
+  for (let i = 0; i < 8; i++) {
+    const ang = (t * 1.5) + (i * Math.PI * 2 / 8);
+    const px = Math.cos(ang) * (radius + pulse);
+    const py = Math.sin(ang) * (radius + pulse);
+    ctx.fillStyle = `rgba(255, 240, 255, ${0.8 * alpha})`;
+    ctx.beginPath();
+    ctx.arc(px, py, 4, 0, Math.PI*2);
+    ctx.fill();
+    // درخشش
+    const glowGrad = ctx.createRadialGradient(px, py, 0, px, py, 12);
+    glowGrad.addColorStop(0, `rgba(220, 180, 255, ${0.6 * alpha})`);
+    glowGrad.addColorStop(1, `rgba(220, 180, 255, 0)`);
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(px, py, 12, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawObstacle(o) {
+  ctx.save();
+  ctx.translate(o.x, o.y);
+  if (o.type === 'pumpkin') {
+    ctx.rotate(Math.sin(o.angle)*0.05);
+    ctx.fillStyle = '#3a6b1a';
+    ctx.fillRect(-8, -o.h - 15, 16, 20);
+    ctx.fillStyle = '#5a8b2a';
+    ctx.beginPath();
+    ctx.ellipse(15, -o.h - 8, 18, 8, 0.5, 0, Math.PI*2);
+    ctx.fill();
+    const pGrad = ctx.createRadialGradient(-10, -o.h/2, 5, 0, -o.h/2, o.w/1.5);
+    pGrad.addColorStop(0, '#ffa040');
+    pGrad.addColorStop(0.6, '#ff6b1f');
+    pGrad.addColorStop(1, '#c44510');
+    ctx.fillStyle = pGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -o.h/2, o.w/2, o.h/2, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(150, 60, 10, 0.5)';
+    ctx.lineWidth = 3;
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      ctx.ellipse(i*15, -o.h/2, o.w/2 - Math.abs(i)*10, o.h/2, 0, -Math.PI/2 - 0.3, Math.PI*1.5 + 0.3);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#1a0a0a';
+    ctx.beginPath();
+    ctx.moveTo(-22, -o.h/2 - 5); ctx.lineTo(-8, -o.h/2 - 5); ctx.lineTo(-15, -o.h/2 + 8); ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(8, -o.h/2 - 5); ctx.lineTo(22, -o.h/2 - 5); ctx.lineTo(15, -o.h/2 + 8); ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-25, -o.h/2 + 18);
+    for (let i = 0; i <= 5; i++) {
+      const px = -25 + i*10;
+      const py = -o.h/2 + 18 + (i % 2 === 0 ? 0 : 10);
+      ctx.lineTo(px, py);
+    }
+    ctx.lineTo(25, -o.h/2 + 28);
+    for (let i = 5; i >= 0; i--) {
+      const px = -25 + i*10;
+      const py = -o.h/2 + 28 + (i % 2 === 0 ? 0 : 10);
+      ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 200, 50, 0.6)';
+    ctx.beginPath(); ctx.arc(-15, -o.h/2 - 1, 3, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(15, -o.h/2 - 1, 3, 0, Math.PI*2); ctx.fill();
+  } else if (o.type === 'tombstone') {
+    const tGrad = ctx.createLinearGradient(-o.w/2, 0, o.w/2, 0);
+    tGrad.addColorStop(0, '#8a8a9a');
+    tGrad.addColorStop(0.5, '#aaaabc');
+    tGrad.addColorStop(1, '#6a6a7a');
+    ctx.fillStyle = tGrad;
+    ctx.beginPath();
+    ctx.moveTo(-o.w/2, 0);
+    ctx.lineTo(-o.w/2, -o.h + 25);
+    ctx.quadraticCurveTo(0, -o.h - 5, o.w/2, -o.h + 25);
+    ctx.lineTo(o.w/2, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.moveTo(o.w/2 - 8, 0);
+    ctx.lineTo(o.w/2 - 8, -o.h + 25);
+    ctx.quadraticCurveTo(0, -o.h - 5, o.w/2, -o.h + 25);
+    ctx.lineTo(o.w/2, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#3a3a4a';
+    ctx.font = 'bold 28px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('RIP', 0, -o.h/2 + 5);
+    ctx.strokeStyle = '#3a3a4a'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-20, -o.h + 50); ctx.lineTo(-15, -o.h/2 + 30); ctx.lineTo(-25, -10);
+    ctx.stroke();
+  } else if (o.type === 'spike') {
+    for (let i = -1; i <= 1; i++) {
+      const sx = i * 22;
+      const sh = o.h + (i === 0 ? 10 : 0);
+      const sGrad = ctx.createLinearGradient(sx - 15, 0, sx + 15, 0);
+      sGrad.addColorStop(0, '#666');
+      sGrad.addColorStop(0.5, '#aaa');
+      sGrad.addColorStop(1, '#444');
+      ctx.fillStyle = sGrad;
+      ctx.beginPath();
+      ctx.moveTo(sx - 15, 0);
+      ctx.lineTo(sx, -sh);
+      ctx.lineTo(sx + 15, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.beginPath();
+      ctx.moveTo(sx - 3, 0); ctx.lineTo(sx, -sh + 5); ctx.lineTo(sx + 3, 0);
+      ctx.closePath(); ctx.fill();
+    }
+  } else if (o.type === 'batSwarm') {
+    for (let b = -1; b <= 1; b++) {
+      const bx = b * 35;
+      const by = Math.sin(o.flap + b) * 8;
+      const flapY = Math.sin(o.flap * 3 + b * 2) * 15;
+      ctx.fillStyle = '#1a0a2a';
+      ctx.beginPath();
+      ctx.ellipse(bx, by, 15, 12, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx - 5, by);
+      ctx.quadraticCurveTo(bx - 25, by + flapY, bx - 35, by - 5);
+      ctx.quadraticCurveTo(bx - 25, by + flapY/2 + 5, bx - 18, by + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + 5, by);
+      ctx.quadraticCurveTo(bx + 25, by + flapY, bx + 35, by - 5);
+      ctx.quadraticCurveTo(bx + 25, by + flapY/2 + 5, bx + 18, by + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ff3333';
+      ctx.beginPath(); ctx.arc(bx - 4, by - 2, 2, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + 4, by - 2, 2, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#1a0a2a';
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, by - 10); ctx.lineTo(bx - 3, by - 18); ctx.lineTo(bx, by - 10);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 10); ctx.lineTo(bx + 3, by - 18); ctx.lineTo(bx + 6, by - 10);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawCoin(c) {
+  if (c.collected) return;
+  const bobY = Math.sin(c.bob) * 5;
+  ctx.save();
+  ctx.translate(c.x, c.y + bobY);
+  const widthScale = Math.abs(Math.cos(c.spin));
+  const gGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, 40);
+  gGrad.addColorStop(0, 'rgba(255, 220, 80, 0.4)');
+  gGrad.addColorStop(1, 'rgba(255, 220, 80, 0)');
+  ctx.fillStyle = gGrad;
+  ctx.beginPath(); ctx.arc(0, 0, 40, 0, Math.PI*2); ctx.fill();
+  ctx.scale(widthScale, 1);
+  const cGrad = ctx.createRadialGradient(-5, -5, 2, 0, 0, 22);
+  cGrad.addColorStop(0, '#fff8c0');
+  cGrad.addColorStop(0.5, '#ffd633');
+  cGrad.addColorStop(1, '#b8860b');
+  ctx.fillStyle = cGrad;
+  ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI*2); ctx.stroke();
+  if (widthScale > 0.3) {
+    ctx.fillStyle = '#b8860b';
+    ctx.font = 'bold 24px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('★', 0, 8);
+  }
+  ctx.restore();
+}
+
+// ============== رسم الماس قدرت‌افزای سپر ==============
+function drawGem(g) {
+  if (g.collected) return;
+  const bobY = Math.sin(g.bob) * 8;
+  const pulseScale = 1 + Math.sin(g.pulse) * 0.05;
+
+  ctx.save();
+  ctx.translate(g.x, g.y + bobY);
+
+  // هاله نور پشت
+  const haloR = 90 + Math.sin(g.pulse * 1.5) * 10;
+  const haloGrad = ctx.createRadialGradient(0, 0, 20, 0, 0, haloR);
+  haloGrad.addColorStop(0, 'rgba(255, 200, 150, 0.5)');
+  haloGrad.addColorStop(0.4, 'rgba(220, 150, 200, 0.3)');
+  haloGrad.addColorStop(1, 'rgba(180, 130, 220, 0)');
+  ctx.fillStyle = haloGrad;
+  ctx.beginPath(); ctx.arc(0, 0, haloR, 0, Math.PI*2); ctx.fill();
+
+  // ذرات گرد چرخان دور الماس
+  for (let i = 0; i < 6; i++) {
+    const ang = g.spin * 2 + (i * Math.PI * 2 / 6);
+    const px = Math.cos(ang) * 55;
+    const py = Math.sin(ang) * 55 * 0.7;
+    ctx.fillStyle = `rgba(255, 220, 180, 0.8)`;
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  ctx.scale(pulseScale, pulseScale);
+  ctx.rotate(Math.sin(g.spin) * 0.05);
+
+  // ============== الماس بنفش (مطابق عکس اول) ==============
+  // پس‌زمینه گرادیان زرد-نارنجی پشت (دور الماس کوچک، اشاره به لوگو)
+  // فقط شکل اصلی الماس رو می‌کشیم
+
+  // وجه عقب (تیره‌ترین)
+  ctx.fillStyle = '#5a4068';
+  ctx.beginPath();
+  ctx.moveTo(0, -55);     // نوک بالا
+  ctx.lineTo(38, -30);    // بالا راست
+  ctx.lineTo(42, 10);     // وسط راست
+  ctx.lineTo(20, 55);     // پایین راست
+  ctx.lineTo(-15, 60);    // نوک پایین
+  ctx.lineTo(-40, 15);    // وسط چپ
+  ctx.lineTo(-35, -25);   // بالا چپ
+  ctx.closePath();
+  ctx.fill();
+
+  // وجه چپ (روشن - رو به نور)
+  const leftGrad = ctx.createLinearGradient(-40, 0, 0, 0);
+  leftGrad.addColorStop(0, '#9a7aac');
+  leftGrad.addColorStop(1, '#b89cc8');
+  ctx.fillStyle = leftGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -55);
+  ctx.lineTo(-35, -25);
+  ctx.lineTo(-40, 15);
+  ctx.lineTo(-15, 60);
+  ctx.lineTo(-5, 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // وجه راست (تیره‌تر - سایه)
+  const rightGrad = ctx.createLinearGradient(0, 0, 42, 0);
+  rightGrad.addColorStop(0, '#a586b8');
+  rightGrad.addColorStop(1, '#7a5a8c');
+  ctx.fillStyle = rightGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -55);
+  ctx.lineTo(38, -30);
+  ctx.lineTo(42, 10);
+  ctx.lineTo(20, 55);
+  ctx.lineTo(-5, 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // وجه بالا کوچک (هایلایت)
+  ctx.fillStyle = '#c8b0d8';
+  ctx.beginPath();
+  ctx.moveTo(0, -55);
+  ctx.lineTo(-15, -38);
+  ctx.lineTo(-5, -20);
+  ctx.lineTo(15, -25);
+  ctx.lineTo(8, -42);
+  ctx.closePath();
+  ctx.fill();
+
+  // خطوط برش الماس
+  ctx.strokeStyle = 'rgba(70, 45, 95, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -55); ctx.lineTo(-5, 10);
+  ctx.moveTo(-5, 10); ctx.lineTo(-40, 15);
+  ctx.moveTo(-5, 10); ctx.lineTo(20, 55);
+  ctx.moveTo(-5, 10); ctx.lineTo(42, 10);
+  ctx.moveTo(0, -55); ctx.lineTo(-35, -25);
+  ctx.moveTo(0, -55); ctx.lineTo(38, -30);
+  ctx.stroke();
+
+  // برق سفید کوچک روی الماس
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+  ctx.beginPath();
+  ctx.ellipse(-15, -20, 4, 8, -0.4, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.beginPath();
+  ctx.ellipse(-10, 0, 2, 4, -0.4, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life / 50;
+    if (p.type === 'magic') {
+      // درخشش پشت ذره
+      const pg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3);
+      pg.addColorStop(0, p.color);
+      pg.addColorStop(1, 'rgba(200, 150, 255, 0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 3, 0, Math.PI*2);
+      ctx.fill();
+      // مرکز
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+      ctx.fill();
+    }
+  });
+  ctx.globalAlpha = 1;
+}
+
+function drawUI() {
+  // قلب‌ها
+  for (let i = 0; i < CONFIG.lives; i++) {
+    const hx = 50 + i * 90;
+    const hy = 60;
+    drawHeart(hx, hy, i < state.lives);
+  }
+
+  // شمارنده سکه
+  ctx.save();
+  ctx.translate(60, 160);
+  const cGrad = ctx.createRadialGradient(-3, -3, 1, 0, 0, 18);
+  cGrad.addColorStop(0, '#fff8c0');
+  cGrad.addColorStop(0.5, '#ffd633');
+  cGrad.addColorStop(1, '#b8860b');
+  ctx.fillStyle = cGrad;
+  ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI*2); ctx.stroke();
+  ctx.fillStyle = '#b8860b';
+  ctx.font = 'bold 22px serif'; ctx.textAlign = 'center';
+  ctx.fillText('★', 0, 7);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 42px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.strokeStyle = '#3a1a5a'; ctx.lineWidth = 5;
+  ctx.strokeText(state.coins, 35, 14);
+  ctx.fillText(state.coins, 35, 14);
+  ctx.restore();
+
+  // امتیاز
+  ctx.save();
+  ctx.translate(CONFIG.width/2, 80);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 64px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.strokeStyle = '#3a1a5a'; ctx.lineWidth = 6;
+  ctx.strokeText(state.score, 0, 0);
+  ctx.fillText(state.score, 0, 0);
+  ctx.font = '20px "Trebuchet MS", sans-serif';
+  ctx.fillStyle = '#c8a8ff';
+  ctx.fillText('SCORE', 0, 30);
+  ctx.restore();
+
+  // نشانگر سپر فعال
+  if (state.scene === 'playing' && isShielded()) {
+    const remaining = state.shieldUntil - Date.now();
+    const pct = remaining / CONFIG.shieldDuration;
+    ctx.save();
+    ctx.translate(CONFIG.width/2, 180);
+    // پس‌زمینه نوار
+    ctx.fillStyle = 'rgba(40, 20, 70, 0.7)';
+    roundRect(-160, -25, 320, 50, 25);
+    ctx.fill();
+    ctx.strokeStyle = '#c8a8ff'; ctx.lineWidth = 3;
+    roundRect(-160, -25, 320, 50, 25);
+    ctx.stroke();
+    // نوار پر
+    ctx.save();
+    ctx.beginPath();
+    roundRect(-155, -20, 310 * pct, 40, 20);
+    ctx.clip();
+    const barGrad = ctx.createLinearGradient(-160, 0, 160, 0);
+    barGrad.addColorStop(0, '#c8a8ff');
+    barGrad.addColorStop(1, '#ffd6ff');
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(-160, -25, 320, 50);
+    ctx.restore();
+    // متن
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 26px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🛡 SHIELD ACTIVE', 0, 9);
+    ctx.restore();
+  }
+
+  drawButton(CONFIG.width - 180, 60, state.muted ? '🔇' : '🔊');
+  drawButton(CONFIG.width - 90, 60, '⌂');
+}
+
+function drawHeart(x, y, filled) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#ffcc44';
+  roundRect(-32, -22, 64, 44, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 3;
+  roundRect(-32, -22, 64, 44, 8);
+  ctx.stroke();
+  ctx.fillStyle = filled ? '#ff3355' : '#5a3a3a';
+  ctx.beginPath();
+  ctx.moveTo(0, 12);
+  ctx.bezierCurveTo(-25, -5, -20, -20, 0, -8);
+  ctx.bezierCurveTo(20, -20, 25, -5, 0, 12);
+  ctx.fill();
+  if (filled) {
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(-8, -5, 4, 6, -0.3, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawButton(x, y, icon) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#ff6b35';
+  ctx.beginPath(); ctx.arc(0, 0, 35, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.font = '32px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(icon, 0, 12);
+  ctx.restore();
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+}
+
+function drawMenu() {
+  ctx.fillStyle = 'rgba(10, 4, 32, 0.6)';
+  ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+
+  ctx.save();
+  ctx.translate(CONFIG.width/2, 320);
+  const pulse = Math.sin(Date.now() * 0.003) * 0.05 + 1;
+  ctx.scale(pulse, pulse);
+  ctx.font = 'bold 140px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1a0a3a';
+  ctx.fillText('ROCK GOLEM RUN', 6, 6);
+  const tGrad = ctx.createLinearGradient(0, -60, 0, 60);
+  tGrad.addColorStop(0, '#ffcc44');
+  tGrad.addColorStop(0.5, '#ff6b35');
+  tGrad.addColorStop(1, '#c8421f');
+  ctx.fillStyle = tGrad;
+  ctx.fillText('ROCK GOLEM RUN', 0, 0);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+  ctx.strokeText('ROCK GOLEM RUN', 0, 0);
+  ctx.restore();
+
+  ctx.fillStyle = '#c8a8ff';
+  ctx.font = '36px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Endless Stone Adventure', CONFIG.width/2, 410);
+
+  const btnY = 720;
+  const btnPulse = Math.sin(Date.now() * 0.005) * 5;
+  ctx.save();
+  ctx.translate(CONFIG.width/2, btnY + btnPulse);
+  ctx.fillStyle = '#ff6b35';
+  roundRect(-180, -50, 360, 100, 50);
+  ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 48px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('TAP TO PLAY', 0, 18);
+  ctx.restore();
+
+  if (state.best > 0) {
+    ctx.fillStyle = '#ffcc44';
+    ctx.font = '32px "Trebuchet MS", sans-serif';
+    ctx.fillText('BEST: ' + state.best, CONFIG.width/2, 880);
+  }
+
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '24px "Trebuchet MS", sans-serif';
+  ctx.fillText('SPACE / TAP / CLICK to JUMP  •  Double Jump  •  Collect Gems for Shield', CONFIG.width/2, 960);
+}
+
+function drawGameOver() {
+  ctx.fillStyle = 'rgba(10, 4, 32, 0.7)';
+  ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+
+  ctx.save();
+  ctx.translate(CONFIG.width/2, 350);
+  ctx.font = 'bold 130px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1a0a3a';
+  ctx.fillText('GAME OVER', 6, 6);
+  const tGrad = ctx.createLinearGradient(0, -60, 0, 60);
+  tGrad.addColorStop(0, '#ff5566');
+  tGrad.addColorStop(1, '#c41020');
+  ctx.fillStyle = tGrad;
+  ctx.fillText('GAME OVER', 0, 0);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+  ctx.strokeText('GAME OVER', 0, 0);
+  ctx.restore();
+
+  ctx.fillStyle = '#fff';
+  ctx.font = '40px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SCORE: ' + state.score, CONFIG.width/2, 500);
+  ctx.fillStyle = '#ffcc44';
+  ctx.fillText('BEST: ' + state.best, CONFIG.width/2, 560);
+  ctx.fillStyle = '#fff';
+  ctx.fillText('COINS: ' + state.coins, CONFIG.width/2, 620);
+
+  // دکمه‌ی Submit on Seismic (بالاتر)
+  ctx.save();
+  ctx.translate(CONFIG.width/2, 730);
+  const sGrad = ctx.createLinearGradient(0, -45, 0, 45);
+  sGrad.addColorStop(0, '#2dd4bf');
+  sGrad.addColorStop(1, '#0891b2');
+  ctx.fillStyle = sGrad;
+  roundRect(-280, -50, 560, 100, 50);
+  ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 38px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('📡 SUBMIT ON SEISMIC', 0, 14);
+  ctx.restore();
+
+  // دکمه‌ی Retry (پایین‌تر)
+  const btnY = 880;
+  const btnPulse = Math.sin(Date.now() * 0.005) * 5;
+  ctx.save();
+  ctx.translate(CONFIG.width/2, btnY + btnPulse);
+  ctx.fillStyle = '#ff6b35';
+  roundRect(-200, -45, 400, 90, 45);
+  ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 42px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('TAP TO RETRY', 0, 14);
+  ctx.restore();
+
+  // ذخیره مختصات دکمه‌ها برای hit-test
+  window.__gameOverButtons = {
+    submit: { x: CONFIG.width/2, y: 730, w: 560, h: 100 },
+    retry:  { x: CONFIG.width/2, y: btnY, w: 400, h: 90 },
+  };
+}
+
+function render() {
+  ctx.save();
+  // مقیاس backbuffer — کل صحنه با مختصات منطقی 1920x1080 رسم می‌شه
+  // ولی روی یه backbuffer کوچک‌تر، که سریع‌تره.
+  ctx.scale(RENDER_SCALE, RENDER_SCALE);
+  if (state.shake > 0) {
+    ctx.translate((Math.random()-0.5)*state.shake, (Math.random()-0.5)*state.shake);
+  }
+
+  drawBackground();
+
+  // هواپیماها (در آسمون، پشت زمین)
+  planes.forEach(drawPlane);
+
+  drawGround();
+
+  coins.forEach(drawCoin);
+  gems.forEach(drawGem);
+  obstacles.forEach(drawObstacle);
+  drawGolem();
+  drawParticles();
+
+  if (state.flash > 0) {
+    ctx.fillStyle = `rgba(255, 50, 50, ${state.flash / 30})`;
+    ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+  }
+
+  ctx.restore();
+
+  // UI هم باید با همون مقیاس رسم بشه
+  ctx.save();
+  ctx.scale(RENDER_SCALE, RENDER_SCALE);
+  if (state.scene === 'playing') {
+    drawUI();
+  } else if (state.scene === 'menu') {
+    drawUI();
+    drawMenu();
+  } else if (state.scene === 'gameover') {
+    drawUI();
+    drawGameOver();
+  }
+  ctx.restore();
+}
+
+// ============== حلقه بازی ==============
+let _lastFrameTime = 0;
+const _frameInterval = 1000 / 60; // هدف 60fps
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  // اگه tab مخفیه، رندر نکن (CPU صرفه‌جویی)
+  if (document.hidden) return;
+  // frame limiting — جلوی رندر بیش از حد رو می‌گیره
+  if (now - _lastFrameTime < _frameInterval - 1) return;
+  _lastFrameTime = now;
+  update();
+  render();
+}
+requestAnimationFrame(loop);
+
+setInterval(() => {
+  if (state.scene !== 'playing') {
+    golem.walkFrame += 0.08;
+  }
+}, 16);
+
+/* =====================================================
+   ============== Seismic Web3 Integration ==============
+   ===================================================== */
+
+const SEISMIC = {
+  chainIdHex: '0x1404',                                    // 5124
+  chainId: 5124,
+  chainName: 'Seismic Testnet',
+  rpcUrl: 'https://testnet-1.seismictest.net/rpc',
+  explorer: 'https://seismic-testnet.socialscan.io',
+  // آدرس قرارداد لیدربورد. اگر قرارداد رو خودت deploy کردی، اینجا جایگزین کن.
+  // بدون قرارداد، یک self-transfer با data انجام می‌شه که امتیاز رو on-chain ثبت می‌کنه.
+  leaderboardAddress: '0xBbfd72D1c3033F185e75023e78F33bc1419b2E22',
+  nativeCurrency: { name: 'Seismic Ether', symbol: 'ETH', decimals: 18 },
+};
+
+// 4byte selectors برای ABI ساده‌ی LeaderboardSRC قرارداد فرضی
+//   function submitScore(suint256 score) external
+//   function getTopScores() external view returns (address[] memory, uint256[] memory)
+// به دلیل اینکه suint256 از نظر encoding مشابه uint256 در calldata هست (TEE شیلدش می‌کنه)،
+// از همان keccak256("submitScore(uint256)") = 0xae169a50 استفاده می‌کنیم.
+const SELECTOR_SUBMIT = '0xae169a50';   // submitScore(uint256)
+const SELECTOR_TOP    = '0x0d7e2b51';   // getTopScores()
+
+let walletAddress = null;
+
+const $ = (id) => document.getElementById(id);
+
+function shortAddr(a) { return a ? a.slice(0,6) + '...' + a.slice(-4) : ''; }
+
+function setTxStatus(html) { $('txStatus').innerHTML = html; }
+
+function setBtnConnected(addr) {
+  walletAddress = addr;
+  const b = $('connectBtn');
+  b.textContent = '🟢 ' + shortAddr(addr);
+  b.classList.add('connected');
+}
+
+async function connectWallet() {
+  if (!window.ethereum) {
+    alert('کیف پولی پیدا نشد. لطفاً MetaMask یا یک wallet سازگار با EVM نصب کن.');
+    window.open('https://metamask.io/download/', '_blank');
+    return null;
+  }
+  try {
+    const accs = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    if (!accs || !accs.length) return null;
+    setBtnConnected(accs[0]);
+    await ensureSeismicNetwork();
+    refreshLeaderboard();
+    return accs[0];
+  } catch (e) {
+    console.error(e);
+    alert('اتصال کیف پول رد شد: ' + (e.message || e));
+    return null;
+  }
+}
+
+async function ensureSeismicNetwork() {
+  const current = await window.ethereum.request({ method: 'eth_chainId' });
+  if (current.toLowerCase() === SEISMIC.chainIdHex) return true;
+  try {
+    await window.ethereum.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: SEISMIC.chainIdHex }],
+    });
+    return true;
+  } catch (e) {
+    if (e.code === 4902 || /Unrecognized chain/i.test(e.message || '')) {
+      try {
+        await window.ethereum.request({
+          method: 'wallet_addEthereumChain',
+          params: [{
+            chainId: SEISMIC.chainIdHex,
+            chainName: SEISMIC.chainName,
+            rpcUrls: [SEISMIC.rpcUrl],
+            blockExplorerUrls: [SEISMIC.explorer],
+            nativeCurrency: SEISMIC.nativeCurrency,
+          }],
+        });
+        return true;
+      } catch (err) {
+        alert('افزودن شبکه‌ی Seismic رد شد: ' + (err.message || err));
+        return false;
+      }
+    }
+    alert('سوییچ به شبکه‌ی Seismic رد شد: ' + (e.message || e));
+    return false;
+  }
+}
+
+// تبدیل عدد به 32-byte hex بدون 0x
+function toHex32(n) {
+  return BigInt(n).toString(16).padStart(64, '0');
+}
+
+// ساخت calldata برای submitScore(suint256)
+function buildSubmitData(score) {
+  return SELECTOR_SUBMIT + toHex32(score);
+}
+
+// ABI برای استفاده با seismic-viem
+const LEADERBOARD_ABI = [
+  {
+    name: 'submitScore',
+    type: 'function',
+    stateMutability: 'nonpayable',
+    inputs: [{ name: 'score', type: 'uint256' }],
+    outputs: [],
+  },
+  {
+    name: 'getTopScores',
+    type: 'function',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [
+      { name: '', type: 'address[]' },
+      { name: '', type: 'uint256[]' },
+    ],
+  },
+  {
+    name: 'playerCount',
+    type: 'function',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
+];
+
+// ============== ارسال تراکنش امتیاز ==============
+// دو مسیر داره:
+//   1) اگه seismic-viem لود شده → تراکنش type 0x4A با calldata encrypted (private path)
+//   2) وگرنه → eth_sendTransaction خام type 0x2 (fallback, plaintext calldata)
+async function submitScoreOnChain(score) {
+  if (!walletAddress) {
+    const a = await connectWallet();
+    if (!a) return;
+  }
+  if (!(await ensureSeismicNetwork())) return;
+  if (!SEISMIC.leaderboardAddress) {
+    setTxStatus('❌ Contract address not configured.');
+    return;
+  }
+
+  // مسیر ۱: seismic-viem (shielded type 0x4A) — لود on-demand
+  setTxStatus('🔐 Loading shielded transaction module...');
+  if (window.SeismicSDK && window.SeismicSDK.loading !== true) {
+    window.SeismicSDK = { loading: true };
+  }
+  updateSdkBadge();
+
+  let sdk = null;
+  if (typeof window.loadSeismicSDK === 'function') {
+    // یه timeout 12 ثانیه‌ای می‌ذاریم تا اگه CDN کند بود، گیر نکنیم
+    sdk = await Promise.race([
+      window.loadSeismicSDK(),
+      new Promise(res => setTimeout(() => res(null), 12000)),
+    ]);
+  }
+
+  if (sdk && sdk.ready) {
+    return submitViaSeismicViem(score);
+  }
+  // مسیر ۲: fallback خام
+  console.warn('[Seismic] Using transparent fallback for submit');
+  updateSdkBadge();
+  return submitViaRawTx(score);
+}
+
+async function submitViaSeismicViem(score) {
+  try {
+    setTxStatus('🔐 Encrypting calldata with TEE public key...');
+    const { createShieldedWalletClient, seismicTestnet, custom } = window.SeismicSDK;
+
+    const client = await createShieldedWalletClient({
+      chain: seismicTestnet,
+      transport: custom(window.ethereum),
+      account: walletAddress,
+    });
+
+    setTxStatus('⏳ Waiting for wallet confirmation (shielded tx type 0x4A)...');
+    const txHash = await client.writeContract({
+      address: SEISMIC.leaderboardAddress,
+      abi: LEADERBOARD_ABI,
+      functionName: 'submitScore',
+      args: [BigInt(score)],
+    });
+
+    setTxStatus(
+      '🔒 Shielded transaction sent. <a href="' + SEISMIC.explorer + '/tx/' + txHash +
+      '" target="_blank">' + txHash.slice(0,10) + '...</a><br/>Calldata was encrypted end-to-end.'
+    );
+    saveLocalScore(walletAddress, score, txHash);
+    refreshLeaderboard();
+    showShareButton(score, txHash);
+    pollReceipt(txHash);
+  } catch (e) {
+    console.error(e);
+    if (e.code === 4001 || /reject/i.test(e.message || '')) {
+      setTxStatus('❌ Rejected by user.');
+    } else {
+      // اگه shielded path شکست خورد، اطلاع بده و fallback پیشنهاد بده
+      setTxStatus('⚠️ Shielded path failed: ' + (e.shortMessage || e.message || e) +
+        '<br/>Trying transparent fallback...');
+      setTimeout(() => submitViaRawTx(score), 800);
+    }
+  }
+}
+
+async function submitViaRawTx(score) {
+  const data = buildSubmitData(score);
+  setTxStatus('⏳ Waiting for wallet confirmation (transparent tx type 0x2)...');
+  try {
+    const txHash = await window.ethereum.request({
+      method: 'eth_sendTransaction',
+      params: [{
+        from: walletAddress,
+        to: SEISMIC.leaderboardAddress,
+        value: '0x0',
+        data: data,
+      }],
+    });
+    setTxStatus(
+      '⛓️ Transaction sent. <a href="' + SEISMIC.explorer + '/tx/' + txHash +
+      '" target="_blank">' + txHash.slice(0,10) + '...</a><br/>Waiting for confirmation...'
+    );
+    saveLocalScore(walletAddress, score, txHash);
+    refreshLeaderboard();
+    showShareButton(score, txHash);
+    pollReceipt(txHash);
+  } catch (e) {
+    console.error(e);
+    if (e.code === 4001) {
+      setTxStatus('❌ Rejected by user.');
+    } else {
+      setTxStatus('❌ Error: ' + (e.message || e));
+    }
+  }
+}
+
+// ============== RPC throttle ==============
+// جلوی سیل request به RPC رو می‌گیره — حداقل 1.5 ثانیه بین هر دو call
+let _lastRpcAt = 0;
+async function throttledRpc(body) {
+  const now = Date.now();
+  const wait = Math.max(0, 1500 - (now - _lastRpcAt));
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  _lastRpcAt = Date.now();
+  const res = await fetch(SEISMIC.rpcUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+async function pollReceipt(txHash) {
+  // backoff: شروع از 3 ثانیه، هر بار 1.3x، حداکثر 15 ثانیه، نهایتاً ~10 تلاش
+  let delay = 3000;
+  for (let i = 0; i < 12; i++) {
+    await new Promise(r => setTimeout(r, delay));
+    delay = Math.min(delay * 1.3, 15000);
+    try {
+      const r = await window.ethereum.request({
+        method: 'eth_getTransactionReceipt',
+        params: [txHash],
+      });
+      if (r) {
+        const ok = r.status === '0x1';
+        const shielded = window.SeismicSDK && window.SeismicSDK.ready;
+        setTxStatus(
+          (ok ? '✅' : '❌') + (ok ? ' Confirmed' : ' Failed') +
+          (shielded ? ' (shielded)' : '') +
+          '. <a href="' + SEISMIC.explorer + '/tx/' + txHash + '" target="_blank">View on explorer</a>'
+        );
+        _lbCache = null; // invalidate cache so next open refetches
+        refreshLeaderboard();
+        return;
+      }
+    } catch (e) {
+      // اگه RPC overload بود، صبر بیشتر کن ولی crash نکن
+      console.warn('poll attempt failed', e);
+    }
+  }
+  // اگه به اینجا رسیدیم یعنی تایید توی زمان معقول نیومد — ولی تراکنش احتمالاً موفقه
+  setTxStatus(
+    '⏳ Transaction sent but confirmation is slow (testnet RPC is busy). ' +
+    '<a href="' + SEISMIC.explorer + '/tx/' + txHash + '" target="_blank">Check the explorer →</a>'
+  );
+}
+
+// ============== لیدربورد ==============
+// از localStorage به عنوان fallback. اگر قرارداد set باشه، از on-chain هم می‌خونیم.
+function saveLocalScore(addr, score, txHash) {
+  const key = 'seismicLeaderboard';
+  const arr = JSON.parse(localStorage.getItem(key) || '[]');
+  arr.push({ addr, score: Number(score), tx: txHash, t: Date.now() });
+  arr.sort((a, b) => b.score - a.score);
+  localStorage.setItem(key, JSON.stringify(arr.slice(0, 100)));
+}
+
+// cache برای جلوگیری از RPC مکرر — 20 ثانیه معتبره
+let _lbCache = null;
+let _lbCacheAt = 0;
+let _lbFetching = false;
+
+async function fetchOnchainTop() {
+  if (!SEISMIC.leaderboardAddress) return null;
+  // cache hit
+  if (_lbCache && (Date.now() - _lbCacheAt) < 20000) return _lbCache;
+  // جلوی fetch همزمان رو بگیر
+  if (_lbFetching) return _lbCache;
+  _lbFetching = true;
+  try {
+    const j = await throttledRpc({
+      jsonrpc: '2.0', id: 1, method: 'eth_call',
+      params: [{ to: SEISMIC.leaderboardAddress, data: SELECTOR_TOP }, 'latest'],
+    });
+    if (!j.result || j.result === '0x') { _lbFetching = false; return null; }
+    const decoded = decodeTopScores(j.result);
+    _lbCache = decoded;
+    _lbCacheAt = Date.now();
+    _lbFetching = false;
+    return decoded;
+  } catch (e) {
+    console.warn('on-chain leaderboard fetch failed (using local cache)', e);
+    _lbFetching = false;
+    return _lbCache; // برگرد به cache قبلی یا null
+  }
+}
+
+// ABI decode برای (address[], uint256[]) - encoding استاندارد ABI
+function decodeTopScores(hex) {
+  // در نسخه‌ی production از ethers.js استفاده کن. اینجا یک decoder ساده می‌نویسیم.
+  const data = hex.startsWith('0x') ? hex.slice(2) : hex;
+  // دو تا offset هد، بعد دو تا آرایه (length + items)
+  const word = (i) => data.slice(i*64, (i+1)*64);
+  const off1 = parseInt(word(0), 16) / 32;
+  const off2 = parseInt(word(1), 16) / 32;
+  const len1 = parseInt(word(off1), 16);
+  const len2 = parseInt(word(off2), 16);
+  const addrs = [], scores = [];
+  for (let i = 0; i < len1; i++) addrs.push('0x' + word(off1 + 1 + i).slice(24));
+  for (let i = 0; i < len2; i++) scores.push(BigInt('0x' + word(off2 + 1 + i)).toString());
+  return addrs.map((a, i) => ({ addr: a, score: Number(scores[i]) }));
+}
+
+async function refreshLeaderboard() {
+  let entries = await fetchOnchainTop();
+  if (!entries) {
+    entries = JSON.parse(localStorage.getItem('seismicLeaderboard') || '[]');
+  }
+  const list = $('lbList');
+  if (!entries.length) {
+    list.innerHTML = '<div class="lb-empty">No scores yet.<br/>Be the first!</div>';
+    return;
+  }
+  // unique by addr (keep highest)
+  const best = {};
+  entries.forEach(e => {
+    const a = e.addr.toLowerCase();
+    if (!best[a] || best[a].score < e.score) best[a] = e;
+  });
+  const sorted = Object.values(best).sort((a, b) => b.score - a.score).slice(0, 10);
+  list.innerHTML = sorted.map((e, i) => {
+    const mine = walletAddress && e.addr.toLowerCase() === walletAddress.toLowerCase();
+    return `<div class="lb-row ${mine ? 'mine' : ''}">
+      <span class="rank">#${i+1}</span>
+      <span class="addr">${shortAddr(e.addr)}</span>
+      <span class="score">${e.score}</span>
+    </div>`;
+  }).join('');
+}
+
+// ============== مودال ==============
+function openSeismicModal() {
+  $('modalScore').textContent = state.score;
+  $('modalBest').textContent = state.best;
+  $('modalCoins').textContent = state.coins;
+  setTxStatus('');
+  // hide share button until a submission succeeds
+  $('modalShare').style.display = 'none';
+  $('modalShare').dataset.score = '';
+  $('modalShare').dataset.tx = '';
+  // update SDK badge
+  updateSdkBadge();
+  $('seismicModal').classList.add('open');
+}
+function closeSeismicModal() {
+  $('seismicModal').classList.remove('open');
+}
+
+function updateSdkBadge() {
+  const badge = $('sdkBadge');
+  if (!badge) return;
+  if (window.SeismicSDK === null) {
+    badge.textContent = '🔒 Shielded (loads on submit)';
+    badge.className = 'shielded';
+  } else if (window.SeismicSDK && window.SeismicSDK.ready) {
+    badge.textContent = '🔒 Shielded (type 0x4A)';
+    badge.className = 'shielded';
+  } else if (window.SeismicSDK && window.SeismicSDK.loading) {
+    badge.textContent = 'Loading SDK...';
+    badge.className = '';
+  } else {
+    badge.textContent = '⚠️ Transparent (type 0x2)';
+    badge.className = 'fallback';
+  }
+}
+window.updateSdkBadge = updateSdkBadge;
+
+// ============== Share to X ==============
+function showShareButton(score, txHash) {
+  const btn = $('modalShare');
+  btn.style.display = '';
+  btn.dataset.score = String(score);
+  btn.dataset.tx = txHash;
+}
+
+function buildShareUrl(score, txHash) {
+  const isShielded = window.SeismicSDK && window.SeismicSDK.ready;
+  const txUrl = SEISMIC.explorer + '/tx/' + txHash;
+  const gameUrl = window.location.href.split('#')[0];
+  const lines = [
+    `🪨 I just scored ${score} in Rock Golem Run on @SeismicSys testnet!`,
+    '',
+    isShielded
+      ? '🔒 My score was submitted as a shielded suint256 — encrypted end-to-end.'
+      : '⛓️ My score is now permanently on-chain.',
+    '',
+    `📊 TX: ${txUrl}`,
+    `🎮 Play: ${gameUrl}`,
+    '',
+    '#Seismic #Web3Gaming',
+  ];
+  const text = lines.join('\n');
+  return 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
+}
+
+function shareToX() {
+  const btn = $('modalShare');
+  const score = btn.dataset.score;
+  const tx = btn.dataset.tx;
+  if (!score) return;
+  const url = buildShareUrl(Number(score), tx || '');
+  window.open(url, '_blank', 'noopener,width=600,height=600');
+}
+
+// ============== Wire up UI ==============
+$('connectBtn').addEventListener('click', handleConnectClick);
+$('modalCancel').addEventListener('click', closeSeismicModal);
+$('modalShare').addEventListener('click', shareToX);
+$('modalSubmit').addEventListener('click', async () => {
+  if (state.score <= 0) {
+    setTxStatus('⚠️ Score is 0 — play a round first.');
+    return;
+  }
+  await submitScoreOnChain(state.score);
+});
+$('leaderboardBtn').addEventListener('click', () => {
+  const panel = $('leaderboardPanel');
+  panel.classList.toggle('open');
+  if (panel.classList.contains('open')) refreshLeaderboard();
+});
+
+// ============== Welcome Modal ==============
+const welcomeModal = $('welcomeModal');
+const WELCOME_SEEN_KEY = 'rockGolemWelcomeSeen';
+
+function closeWelcomeModal() {
+  welcomeModal.classList.add('closing');
+  setTimeout(() => {
+    welcomeModal.style.display = 'none';
+    welcomeModal.classList.remove('closing');
+  }, 300);
+}
+
+$('welcomeContinue').addEventListener('click', () => {
+  localStorage.setItem(WELCOME_SEEN_KEY, '1');
+  closeWelcomeModal();
+});
+
+$('welcomePlayOnly').addEventListener('click', () => {
+  localStorage.setItem(WELCOME_SEEN_KEY, 'play-only');
+  closeWelcomeModal();
+});
+
+// اگه کاربر قبلاً welcome رو دیده، نشون نده
+if (localStorage.getItem(WELCOME_SEEN_KEY)) {
+  welcomeModal.style.display = 'none';
+}
+
+// قبل از Connect یه پیام تأیید کوتاه نشون بده
+function handleConnectClick() {
+  if (walletAddress) {
+    // اگه قبلاً وصله، کاری نکن
+    return;
+  }
+  // اگه welcome رو رد کرده با "play only"، یه یادآوری بده
+  const showWarning = localStorage.getItem(WELCOME_SEEN_KEY) !== '1';
+  if (showWarning) {
+    const ok = confirm(
+      "🧪 You're about to connect a wallet to a TEST application.\n\n" +
+      "• Use a test wallet only (no real funds)\n" +
+      "• You'll be asked to add Seismic Testnet to MetaMask\n" +
+      "• Transactions cost < 0.00001 test ETH\n\n" +
+      "Continue?"
+    );
+    if (!ok) return;
+    localStorage.setItem(WELCOME_SEEN_KEY, '1');
+  }
+  connectWallet();
+}
+
+// اگر کاربر قبلاً وصل شده، خودکار رو reconnect نکن (privacy) ولی listen کن
+if (window.ethereum) {
+  window.ethereum.on?.('accountsChanged', (accs) => {
+    if (accs.length === 0) {
+      walletAddress = null;
+      const b = $('connectBtn');
+      b.textContent = 'CONNECT WALLET';
+      b.classList.remove('connected');
+    } else {
+      setBtnConnected(accs[0]);
+    }
+    _lbCache = null;
+    refreshLeaderboard();
+  });
+  window.ethereum.on?.('chainChanged', () => location.reload());
+}
+
+// در شروع، فقط لیدربورد محلی رو نشون بده (بدون RPC) تا صفحه سریع لود بشه.
+// fetch واقعی فقط وقتی کاربر پنل لیدربورد رو باز کنه انجام می‌شه.
+(function showLocalLeaderboardOnly() {
+  const entries = JSON.parse(localStorage.getItem('seismicLeaderboard') || '[]');
+  const list = $('lbList');
+  if (!list) return;
+  if (!entries.length) {
+    list.innerHTML = '<div class="lb-empty">No scores yet.<br/>Be the first!</div>';
+    return;
+  }
+  const best = {};
+  entries.forEach(e => {
+    const a = e.addr.toLowerCase();
+    if (!best[a] || best[a].score < e.score) best[a] = e;
+  });
+  const sorted = Object.values(best).sort((a, b) => b.score - a.score).slice(0, 10);
+  list.innerHTML = sorted.map((e, i) => {
+    const mine = walletAddress && e.addr.toLowerCase() === walletAddress.toLowerCase();
+    return `<div class="lb-row ${mine ? 'mine' : ''}">
+      <span class="rank">#${i+1}</span>
+      <span class="addr">${shortAddr(e.addr)}</span>
+      <span class="score">${e.score}</span>
+    </div>`;
+  }).join('');
+})();
+</script>
+
+<!-- ============================================================
+     seismic-viem lazy loader
+     IMPORTANT: We do NOT load seismic-viem on page load — it's a heavy
+     library and would slow down the whole page. Instead we expose a
+     loader function that the submit flow calls on demand (first submit).
+     If it fails, the game falls back to raw eth_sendTransaction.
+     ============================================================ -->
+<script type="module">
+  // SDK starts as "not loaded yet" (null = never attempted)
+  window.SeismicSDK = null;
+  let _sdkLoadPromise = null;
+
+  // Called on demand from the submit flow
+  window.loadSeismicSDK = function () {
+    if (_sdkLoadPromise) return _sdkLoadPromise;
+
+    _sdkLoadPromise = (async () => {
+      try {
+        const [seismicViem, viem] = await Promise.all([
+          import('https://esm.sh/seismic-viem@2'),
+          import('https://esm.sh/viem@2'),
+        ]);
+        const { createShieldedWalletClient, seismicTestnet } = seismicViem;
+        const { custom } = viem;
+        if (typeof createShieldedWalletClient !== 'function') {
+          throw new Error('createShieldedWalletClient missing');
+        }
+        window.SeismicSDK = { ready: true, createShieldedWalletClient, seismicTestnet, custom };
+        console.log('[Seismic] seismic-viem loaded — shielded transactions enabled');
+      } catch (err) {
+        console.warn('[Seismic] seismic-viem unavailable, using transparent fallback:', err);
+        window.SeismicSDK = { ready: false, error: err };
+      }
+      if (typeof window.updateSdkBadge === 'function') window.updateSdkBadge();
+      return window.SeismicSDK;
+    })();
+
+    return _sdkLoadPromise;
+  };
+</script>
+</body>
+</html>
